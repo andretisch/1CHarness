@@ -32,24 +32,30 @@ function onbBadges(step){
   }
   return h;
 }
+function onbClickAttr(action){
+  return ' onclick="if(window.__harnessOnbClick){window.__harnessOnbClick(\''+action+'\');}return false;" onmousedown="if(window.__harnessOnbClick){window.__harnessOnbClick(\''+action+'\');}return false;"';
+}
+function onbBtn(action,label,cls,id,accessKey){
+  var ak=accessKey?' accesskey="'+accessKey+'"':"";
+  return '<a href="onboarding://'+action+'" role="button" class="'+cls+'" id="'+id+'" data-onboarding="'+action+'"'+ak+onbClickAttr(action)+'>'+label+'</a>';
+}
 function onbPanelsHtml(step,root){
   root=root||onb.workspace||window.__HARNESS_WORKSPACE_DEFAULT||window.__HARNESS_WORKSPACE_ROOT||"";
   var h="";
-  h+='<div class="kb-onboarding-panel'+(step===1?" active":"")+'" data-step="1"><p class="mb-2">Где хранить рабочую область (config.json, агенты, сессии)?</p><p class="small text-muted mb-2">По умолчанию: '+esc(root)+'</p><input type="text" class="form-control form-control-sm mb-2" id="onboardingWorkspacePath" value="'+esc(root)+'"><div class="kb-onboarding-actions"><button type="button" class="btn btn-primary btn-sm" data-onboarding="workspace-default">По умолчанию</button><button type="button" class="btn btn-outline-secondary btn-sm" data-onboarding="workspace-next" accesskey="d">Далее</button></div></div>';
-  h+='<div class="kb-onboarding-panel'+(step===2?" active":"")+'" data-step="2"><p class="mb-2">Провайдер LLM (по умолчанию — GPTunnel):</p><select class="form-select form-select-sm mb-2" id="onboardingProvider"><option value="gptunnel">GPTunnel</option><option value="ollama">Ollama Cloud</option><option value="custom">Свой OpenAI-compatible</option></select><div class="kb-onboarding-actions"><button type="button" class="btn btn-outline-secondary btn-sm" data-onboarding="back" accesskey="b">Назад</button><button type="button" class="btn btn-primary btn-sm" data-onboarding="provider-next" accesskey="d">Далее</button></div></div>';
-  h+='<div class="kb-onboarding-panel'+(step===3?" active":"")+'" data-step="3"><p class="mb-2">Введите API-ключ провайдера.</p><input type="password" class="form-control form-control-sm mb-2" id="onboardingApiKey" autocomplete="off" placeholder="API-ключ" value="'+esc(onb.apiKey)+'"><div class="kb-onboarding-actions"><button type="button" class="btn btn-outline-secondary btn-sm" data-onboarding="back" accesskey="b">Назад</button><button type="button" class="btn btn-primary btn-sm" data-onboarding="key-next" accesskey="d">Далее</button></div></div>';
-  h+='<div class="kb-onboarding-panel'+(step===4?" active":"")+'" data-step="4"><p class="mb-2">Модель по умолчанию:</p><input type="text" class="form-control form-control-sm mb-2" id="onboardingModelManual" value="'+esc(onb.model)+'" placeholder="id модели"><div class="kb-onboarding-actions"><button type="button" class="btn btn-outline-secondary btn-sm" data-onboarding="back" accesskey="b">Назад</button><button type="button" class="btn btn-primary btn-sm" data-onboarding="finish" accesskey="s">Сохранить и начать</button></div></div>';
+  h+='<div class="kb-onboarding-panel'+(step===1?" active":"")+'" data-step="1"><p class="mb-2">Где хранить рабочую область (config.json, агенты, сессии)?</p><p class="small text-muted mb-2">По умолчанию: '+esc(root)+'</p><input type="text" class="form-control form-control-sm mb-2" id="onboardingWorkspacePath" value="'+esc(root)+'"><div class="kb-onboarding-actions">'+onbBtn("workspace-default","По умолчанию","btn btn-primary btn-sm","harness-onb-workspace-default")+onbBtn("workspace-next","Далее","btn btn-outline-secondary btn-sm","harness-onb-workspace-next","d")+'</div></div>';
+  h+='<div class="kb-onboarding-panel'+(step===2?" active":"")+'" data-step="2"><p class="mb-2">Провайдер LLM (по умолчанию — GPTunnel):</p><select class="form-select form-select-sm mb-2" id="onboardingProvider"><option value="gptunnel">GPTunnel</option><option value="ollama">Ollama Cloud</option><option value="custom">Свой OpenAI-compatible</option></select><div class="kb-onboarding-actions">'+onbBtn("back","Назад","btn btn-outline-secondary btn-sm","harness-onb-back-2","b")+onbBtn("provider-next","Далее","btn btn-primary btn-sm","harness-onb-provider-next","d")+'</div></div>';
+  h+='<div class="kb-onboarding-panel'+(step===3?" active":"")+'" data-step="3"><p class="mb-2">Введите API-ключ провайдера.</p><input type="password" class="form-control form-control-sm mb-2" id="onboardingApiKey" autocomplete="off" placeholder="API-ключ" value="'+esc(onb.apiKey)+'"><div class="kb-onboarding-actions">'+onbBtn("back","Назад","btn btn-outline-secondary btn-sm","harness-onb-back-3","b")+onbBtn("key-next","Далее","btn btn-primary btn-sm","harness-onb-key-next","d")+'</div></div>';
+  h+='<div class="kb-onboarding-panel'+(step===4?" active":"")+'" data-step="4"><p class="mb-2">Модель по умолчанию:</p><input type="text" class="form-control form-control-sm mb-2" id="onboardingModelManual" value="'+esc(onb.model)+'" placeholder="id модели"><div class="kb-onboarding-actions">'+onbBtn("back","Назад","btn btn-outline-secondary btn-sm","harness-onb-back-4","b")+onbBtn("finish","Сохранить и начать","btn btn-primary btn-sm","harness-onb-finish","s")+'</div></div>';
   return h;
 }
 function wireOnboardingButtons(root){
-  var buttons=root.querySelectorAll("[data-onboarding]"),i,btn;
+  var buttons=root.querySelectorAll("[data-onboarding]"),i,btn,act;
   for(i=0;i<buttons.length;i++){
     btn=buttons[i];
-    btn.onmousedown=function(){
-      var act=this.getAttribute("data-onboarding");
-      if(act)onOnboardingClick(act);
-      return false;
-    };
+    act=btn.getAttribute("data-onboarding");
+    if(!act)continue;
+    btn.onmousedown=function(){var a=this.getAttribute("data-onboarding");if(a)onOnboardingClick(a);return false;};
+    btn.onclick=function(){var a=this.getAttribute("data-onboarding");if(a)onOnboardingClick(a);return false;};
   }
 }
 function wireStepEnter(step){
@@ -75,11 +81,6 @@ function hookChatCmd(){
   inp.onkeydown=function(ev){
     if(ev.key!=="Enter")return;
     var v=String(inp.value||"").replace(/^\s+|\s+$/g,"");
-    if(v.indexOf("onb:")===0){
-      inp.value="";
-      onOnboardingClick(v.slice(4));
-      return false;
-    }
     if(window.__HARNESS_NEEDS_FIRST_RUN===true)return;
     if(v==="/new"||v==="/dialog"){inp.value="";onNewDialogClick();return false;}
   };
@@ -95,6 +96,7 @@ function renderOnboardingEs5(step){
   try{document.title="1СХарнесс · настройка шаг "+step;}catch(e){}
 }
 window.__harnessOnbClick=onOnboardingClick;
+window.__harnessNewDialogClick=onNewDialogClick;
 function finishOnboardingEs5(){
   window.__HARNESS_NEEDS_FIRST_RUN=false;
   onbStep=0;
@@ -145,6 +147,7 @@ function hookNewDialog(){
   var btn=document.getElementById("newChatBtn");
   if(btn){
     btn.onclick=function(){onNewDialogClick();return false;};
+    btn.onmousedown=function(){onNewDialogClick();return false;};
   }
 }
 function paintOnboardingFallback(){
@@ -183,7 +186,7 @@ function bootFirstRun(){
     var inp=document.getElementById("chatInput");
     if(inp){
       inp.disabled=false;
-      inp.placeholder="onb:workspace-next и Enter (или кнопка Далее)";
+      inp.placeholder="Добавьте сообщение…";
     }
     hookChatCmd();
     paintOnboardingFallback();
@@ -199,30 +202,15 @@ function pullInbound(){
   if(window.harnessDeliverResponse){try{window.harnessDeliverResponse(raw);}catch(e){}}
 }
 setInterval(pullInbound,300);
+var ONB_UI_ACTIONS={ "workspace-default":1,"workspace-next":1,"provider-next":1,"key-next":1,"back":1,"finish":1 };
 function pollUiInject(){
   var el=document.getElementById("harness-ui-inject");
   if(!el)return;
   var v=String(el.value||"").replace(/^\s+|\s+$/g,"");
   if(!v)return;
   el.value="";
-  if(v.indexOf("onb:")===0){onOnboardingClick(v.slice(4));return;}
+  if(ONB_UI_ACTIONS[v]){onOnboardingClick(v);return;}
   if(v==="new-dialog"){onNewDialogClick();return;}
 }
 setInterval(pollUiInject,200);
-function pollChatOnb(){
-  var inp=document.getElementById("chatInput");
-  if(!inp)return;
-  var v=String(inp.value||"").replace(/^\s+|\s+$/g,"");
-  if(!v)return;
-  if(v.indexOf("onb:")===0){
-    inp.value="";
-    onOnboardingClick(v.slice(4));
-    return;
-  }
-  if((v==="/new"||v==="/dialog")&&window.__HARNESS_NEEDS_FIRST_RUN!==true){
-    inp.value="";
-    onNewDialogClick();
-  }
-}
-setInterval(pollChatOnb,250);
 })();</script>

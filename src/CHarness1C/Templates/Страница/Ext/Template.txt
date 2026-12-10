@@ -2741,7 +2741,8 @@ code.hljs {
                                 <span class="kb-sidebar-toggle-chevron" aria-hidden="true">‹</span>
                             </button>
                         </div>
-                        <button type="button" id="newChatBtn" class="kb-btn kb-btn-secondary kb-btn-block" accesskey="w">Новый диалог</button>
+                        <button type="button" id="newChatBtn" class="kb-btn kb-btn-secondary kb-btn-block" accesskey="w"
+                            onclick="if(window.__harnessNewDialogClick){window.__harnessNewDialogClick();}return false;">Новый диалог</button>
                     </div>
                     <ul id="sessionsList" class="kb-session-list" role="list"></ul>
                 </aside>
