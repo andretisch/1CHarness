@@ -2708,6 +2708,9 @@ code.hljs {
         <textarea id="harness-1c-inbound" style="display:none" aria-hidden="true"></textarea>
         <button type="button" id="harness-1c-signal" tabindex="-1" aria-hidden="true">.</button>
     </div>
+    <input type="text" id="harness-ui-inject" autocomplete="off" tabindex="0"
+        style="position:fixed;left:6px;bottom:6px;width:1px;height:1px;opacity:0.01;z-index:10000;border:0;padding:0"
+        aria-hidden="true" />
     <div id="harness-layout" class="kb-layout">
         <header class="kb-top">
             <div class="kb-top-inner">
@@ -2738,7 +2741,7 @@ code.hljs {
                                 <span class="kb-sidebar-toggle-chevron" aria-hidden="true">‹</span>
                             </button>
                         </div>
-                        <button type="button" id="newChatBtn" class="kb-btn kb-btn-secondary kb-btn-block">Новый диалог</button>
+                        <button type="button" id="newChatBtn" class="kb-btn kb-btn-secondary kb-btn-block" accesskey="w">Новый диалог</button>
                     </div>
                     <ul id="sessionsList" class="kb-session-list" role="list"></ul>
                 </aside>

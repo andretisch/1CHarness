@@ -1,1 +1,228 @@
-<script>window.__1CHarnessBackend=true;{{HARNESS_WORKSPACE_VARS}}(function(){function addSessionToSidebar(name){var list=document.getElementById("sessionsList");if(!list)return;var li=document.createElement("li");li.className="kb-sess kb-sess--active";var b=document.createElement("button");b.type="button";b.className="kb-sess-btn";b.textContent=name||"Новый диалог";li.appendChild(b);while(list.firstChild){list.removeChild(list.firstChild);}list.appendChild(li);}function onNewDialogClick(){addSessionToSidebar("Новый диалог");var inp=document.getElementById("chatInput");if(inp){if(window.__HARNESS_NEEDS_FIRST_RUN===true){inp.placeholder="Завершите первичную настройку в мастере выше…";}try{inp.focus();}catch(e){}}}function hookNewDialog(){if(window.__harnessNewDialogHooked)return;window.__harnessNewDialogHooked=true;document.addEventListener("click",function(ev){var t=ev.target;while(t){if(t.id==="newChatBtn"){onNewDialogClick();ev.preventDefault();return;}t=t.parentNode;}},true);}function paintOnboardingFallback(){if(window.__HARNESS_NEEDS_FIRST_RUN!==true)return;if(document.getElementById("onboardingWizard"))return;var chat=document.getElementById("chatContainer");if(!chat)return;var root=window.__HARNESS_WORKSPACE_DEFAULT||window.__HARNESS_WORKSPACE_ROOT||"";var wrap=document.createElement("div");wrap.id="onboardingWizard";wrap.className="kb-onboarding kb-msg kb-msg--assistant";wrap.innerHTML='<div class="kb-msg-label">1СХарнесс — настройка</div><div class="kb-onboarding-steps"><span class="badge text-bg-primary">1. Папка</span><span class="badge text-bg-light">2. Провайдер</span><span class="badge text-bg-light">3. API-ключ</span><span class="badge text-bg-light">4. Модель</span><span class="badge text-bg-light">5. Готово</span></div><div class="kb-onboarding-panel active" data-step="1"><p class="mb-2">Где хранить рабочую область (config.json, агенты, сессии)?</p><p class="small text-muted mb-2">По умолчанию: '+root.replace(/</g,"&lt;")+'</p><input type="text" class="form-control form-control-sm mb-2" id="onboardingWorkspacePath" value="'+root.replace(/"/g,"&quot;")+'"><div class="kb-onboarding-actions"><button type="button" class="btn btn-primary btn-sm" data-onboarding="workspace-default">По умолчанию</button><button type="button" class="btn btn-outline-secondary btn-sm" data-onboarding="workspace-next">Далее</button></div></div>';if(chat.querySelector(".kb-empty-state")){chat.innerHTML="";}chat.insertBefore(wrap,chat.firstChild);}function bootFirstRun(){var done=function(){hookNewDialog();addSessionToSidebar("Новый диалог");if(window.__HARNESS_NEEDS_FIRST_RUN!==true){return;}try{var inp=document.getElementById("chatInput");if(inp){inp.disabled=true;inp.placeholder="Завершите первичную настройку в мастере выше…";}document.title="1СХарнесс · настройка";paintOnboardingFallback();}catch(e){}};document.addEventListener("DOMContentLoaded",done);setTimeout(done,400);setTimeout(done,1500);}bootFirstRun();function pullInbound(){var el=document.getElementById("harness-1c-inbound");if(!el)return;var raw=el.value||"";if(!raw)return;el.value="";try{var pkt=JSON.parse(raw);if(pkt&&pkt.type==="harness.init"&&typeof pkt.needsFirstRun==="boolean"){window.__HARNESS_NEEDS_FIRST_RUN=pkt.needsFirstRun;}}catch(e){}if(window.harnessDeliverResponse){try{window.harnessDeliverResponse(raw);}catch(e){}}}setInterval(pullInbound,300);})();</script>
+<script>window.__1CHarnessBackend=true;{{HARNESS_WORKSPACE_VARS}}(function(){
+var onbStep=1;
+var onb={workspace:"",provider:"gptunnel",apiKey:"",model:"qwen3-8b"};
+function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");}
+function postTool(tool,args){
+  try{
+    var id="es5-"+Date.now();
+    var payload=JSON.stringify({type:"tool.invoke",id:id,tool:tool,arguments:args||{}});
+    var out=document.getElementById("harness-1c-outbound");
+    var sig=document.getElementById("harness-1c-signal");
+    if(out)out.value=payload;
+    if(sig)sig.click();
+  }catch(e){}
+}
+function addSessionToSidebar(name,append){
+  var list=document.getElementById("sessionsList");if(!list)return;
+  var label=name||"Новый диалог";
+  if(!append){while(list.firstChild)list.removeChild(list.firstChild);}
+  var i,items=list.querySelectorAll(".kb-sess");
+  for(i=0;i<items.length;i++){items[i].classList.remove("kb-sess--active");}
+  var li=document.createElement("li");
+  li.className="kb-sess kb-sess--active";
+  var b=document.createElement("button");
+  b.type="button";b.className="kb-sess-btn";b.textContent=label;
+  li.appendChild(b);list.appendChild(li);
+}
+function onbBadges(step){
+  var labels=["Папка","Провайдер","API-ключ","Модель","Готово"],h="",n;
+  for(n=1;n<=5;n++){
+    var cls=n===step?"text-bg-primary":(n<step?"text-bg-secondary":"text-bg-light");
+    h+='<span class="badge '+cls+'">'+n+'. '+labels[n-1]+'</span>';
+  }
+  return h;
+}
+function onbPanelsHtml(step,root){
+  root=root||onb.workspace||window.__HARNESS_WORKSPACE_DEFAULT||window.__HARNESS_WORKSPACE_ROOT||"";
+  var h="";
+  h+='<div class="kb-onboarding-panel'+(step===1?" active":"")+'" data-step="1"><p class="mb-2">Где хранить рабочую область (config.json, агенты, сессии)?</p><p class="small text-muted mb-2">По умолчанию: '+esc(root)+'</p><input type="text" class="form-control form-control-sm mb-2" id="onboardingWorkspacePath" value="'+esc(root)+'"><div class="kb-onboarding-actions"><button type="button" class="btn btn-primary btn-sm" data-onboarding="workspace-default">По умолчанию</button><button type="button" class="btn btn-outline-secondary btn-sm" data-onboarding="workspace-next" accesskey="d">Далее</button></div></div>';
+  h+='<div class="kb-onboarding-panel'+(step===2?" active":"")+'" data-step="2"><p class="mb-2">Провайдер LLM (по умолчанию — GPTunnel):</p><select class="form-select form-select-sm mb-2" id="onboardingProvider"><option value="gptunnel">GPTunnel</option><option value="ollama">Ollama Cloud</option><option value="custom">Свой OpenAI-compatible</option></select><div class="kb-onboarding-actions"><button type="button" class="btn btn-outline-secondary btn-sm" data-onboarding="back" accesskey="b">Назад</button><button type="button" class="btn btn-primary btn-sm" data-onboarding="provider-next" accesskey="d">Далее</button></div></div>';
+  h+='<div class="kb-onboarding-panel'+(step===3?" active":"")+'" data-step="3"><p class="mb-2">Введите API-ключ провайдера.</p><input type="password" class="form-control form-control-sm mb-2" id="onboardingApiKey" autocomplete="off" placeholder="API-ключ" value="'+esc(onb.apiKey)+'"><div class="kb-onboarding-actions"><button type="button" class="btn btn-outline-secondary btn-sm" data-onboarding="back" accesskey="b">Назад</button><button type="button" class="btn btn-primary btn-sm" data-onboarding="key-next" accesskey="d">Далее</button></div></div>';
+  h+='<div class="kb-onboarding-panel'+(step===4?" active":"")+'" data-step="4"><p class="mb-2">Модель по умолчанию:</p><input type="text" class="form-control form-control-sm mb-2" id="onboardingModelManual" value="'+esc(onb.model)+'" placeholder="id модели"><div class="kb-onboarding-actions"><button type="button" class="btn btn-outline-secondary btn-sm" data-onboarding="back" accesskey="b">Назад</button><button type="button" class="btn btn-primary btn-sm" data-onboarding="finish" accesskey="s">Сохранить и начать</button></div></div>';
+  return h;
+}
+function wireOnboardingButtons(root){
+  var buttons=root.querySelectorAll("[data-onboarding]"),i,btn;
+  for(i=0;i<buttons.length;i++){
+    btn=buttons[i];
+    btn.onmousedown=function(){
+      var act=this.getAttribute("data-onboarding");
+      if(act)onOnboardingClick(act);
+      return false;
+    };
+  }
+}
+function wireStepEnter(step){
+  var el;
+  if(step===1){
+    el=document.getElementById("onboardingWorkspacePath");
+    if(el)el.onkeydown=function(ev){if(ev.key==="Enter"){onOnboardingClick("workspace-next");return false;}};
+  }else if(step===2){
+    el=document.getElementById("onboardingProvider");
+    if(el)el.onkeydown=function(ev){if(ev.key==="Enter"){onOnboardingClick("provider-next");return false;}};
+  }else if(step===3){
+    el=document.getElementById("onboardingApiKey");
+    if(el)el.onkeydown=function(ev){if(ev.key==="Enter"){onOnboardingClick("key-next");return false;}};
+  }else if(step===4){
+    el=document.getElementById("onboardingModelManual");
+    if(el)el.onkeydown=function(ev){if(ev.key==="Enter"){onOnboardingClick("finish");return false;}};
+  }
+}
+function hookChatCmd(){
+  var inp=document.getElementById("chatInput");
+  if(!inp||inp.__harnessCmdHook)return;
+  inp.__harnessCmdHook=true;
+  inp.onkeydown=function(ev){
+    if(ev.key!=="Enter")return;
+    var v=String(inp.value||"").replace(/^\s+|\s+$/g,"");
+    if(v.indexOf("onb:")===0){
+      inp.value="";
+      onOnboardingClick(v.slice(4));
+      return false;
+    }
+    if(window.__HARNESS_NEEDS_FIRST_RUN===true)return;
+    if(v==="/new"||v==="/dialog"){inp.value="";onNewDialogClick();return false;}
+  };
+}
+function renderOnboardingEs5(step){
+  onbStep=step;var wrap=document.getElementById("onboardingWizard");
+  if(!wrap){paintOnboardingFallback();wrap=document.getElementById("onboardingWizard");}
+  if(!wrap)return;
+  var rootPath=onb.workspace||window.__HARNESS_WORKSPACE_DEFAULT||"";
+  wrap.innerHTML='<div class="kb-msg-label">1СХарнесс — настройка</div><div class="kb-onboarding-steps">'+onbBadges(step)+'</div>'+onbPanelsHtml(step,rootPath);
+  wireOnboardingButtons(wrap);
+  wireStepEnter(step);
+  try{document.title="1СХарнесс · настройка шаг "+step;}catch(e){}
+}
+window.__harnessOnbClick=onOnboardingClick;
+function finishOnboardingEs5(){
+  window.__HARNESS_NEEDS_FIRST_RUN=false;
+  onbStep=0;
+  var cfg={connection:{provider:onb.provider,apiBase:"https://gptunnel.ru/v1",apiStyle:"openai",model:onb.model,apiKey:onb.apiKey,anonymize:true},generation:{temperature:0.4},setup:{complete:true}};
+  postTool("fs_write",{path:"config.json",content:JSON.stringify(cfg,null,2)});
+  var wiz=document.getElementById("onboardingWizard");if(wiz&&wiz.parentNode)wiz.parentNode.removeChild(wiz);
+  var inp=document.getElementById("chatInput");
+  if(inp){inp.disabled=false;inp.placeholder="Добавьте сообщение…";try{inp.focus();}catch(e){}}
+  try{document.title="1СХарнесс";}catch(e){}
+  addSessionToSidebar("Новый диалог",true);
+  hookChatCmd();
+}
+function onOnboardingClick(action){
+  if(action==="workspace-default"){
+    onb.workspace=window.__HARNESS_WORKSPACE_DEFAULT||window.__HARNESS_WORKSPACE_ROOT||"";
+    renderOnboardingEs5(1);return;
+  }
+  if(action==="workspace-next"){
+    var p=document.getElementById("onboardingWorkspacePath");
+    onb.workspace=(p&&p.value?p.value.trim():"")||onb.workspace;
+    renderOnboardingEs5(2);return;
+  }
+  if(action==="provider-next"){
+    var s=document.getElementById("onboardingProvider");if(s)onb.provider=s.value||"gptunnel";
+    renderOnboardingEs5(3);return;
+  }
+  if(action==="key-next"){
+    var k=document.getElementById("onboardingApiKey");onb.apiKey=k&&k.value?k.value.trim():"";
+    if(!onb.apiKey)return;
+    renderOnboardingEs5(4);return;
+  }
+  if(action==="back"){renderOnboardingEs5(Math.max(1,onbStep-1));return;}
+  if(action==="finish"){
+    var m=document.getElementById("onboardingModelManual");if(m&&m.value)onb.model=m.value.trim();
+    finishOnboardingEs5();return;
+  }
+}
+function hookOnboarding(){/* wireOnboardingButtons after each render */}
+function onNewDialogClick(){
+  if(window.__HARNESS_NEEDS_FIRST_RUN===true)return;
+  var n=document.getElementById("sessionsList");
+  var count=n?n.querySelectorAll(".kb-sess").length:0;
+  addSessionToSidebar("Новый диалог "+(count+1),true);
+  var inp=document.getElementById("chatInput");if(inp)try{inp.focus();}catch(e){}
+}
+function hookNewDialog(){
+  if(window.__harnessNewDialogHooked)return;window.__harnessNewDialogHooked=true;
+  var btn=document.getElementById("newChatBtn");
+  if(btn){
+    btn.onclick=function(){onNewDialogClick();return false;};
+  }
+}
+function paintOnboardingFallback(){
+  if(window.__HARNESS_NEEDS_FIRST_RUN!==true)return;
+  var chat=document.getElementById("chatContainer");if(!chat)return;
+  if(chat.querySelector(".kb-empty-state"))chat.innerHTML="";
+  if(!document.getElementById("onboardingWizard")){
+    var wrap=document.createElement("div");wrap.id="onboardingWizard";wrap.className="kb-onboarding kb-msg kb-msg--assistant";
+    chat.insertBefore(wrap,chat.firstChild);
+  }
+  onb.workspace=window.__HARNESS_WORKSPACE_DEFAULT||window.__HARNESS_WORKSPACE_ROOT||"";
+  renderOnboardingEs5(1);
+}
+function hookKeyboard(){
+  if(window.__harnessKeyHooked)return;window.__harnessKeyHooked=true;
+  document.addEventListener("keydown",function(ev){
+    var k=String(ev.key||"").toLowerCase();
+    if(ev.ctrlKey&&ev.shiftKey&&k==="d"&&window.__HARNESS_NEEDS_FIRST_RUN===true){
+      if(onbStep===1)onOnboardingClick("workspace-next");
+      else if(onbStep===2)onOnboardingClick("provider-next");
+      else if(onbStep===3)onOnboardingClick("key-next");
+      if(ev.preventDefault)ev.preventDefault();
+    }
+    if(ev.ctrlKey&&ev.shiftKey&&k==="s"&&onbStep===4&&window.__HARNESS_NEEDS_FIRST_RUN===true){
+      onOnboardingClick("finish");if(ev.preventDefault)ev.preventDefault();
+    }
+    if(ev.ctrlKey&&ev.shiftKey&&k==="w"&&window.__HARNESS_NEEDS_FIRST_RUN!==true){
+      onNewDialogClick();if(ev.preventDefault)ev.preventDefault();
+    }
+  },true);
+}
+function bootFirstRun(){
+  var done=function(){
+    hookOnboarding();hookNewDialog();hookKeyboard();
+    if(window.__HARNESS_NEEDS_FIRST_RUN!==true){addSessionToSidebar("Новый диалог",true);hookChatCmd();return;}
+    var inp=document.getElementById("chatInput");
+    if(inp){
+      inp.disabled=false;
+      inp.placeholder="onb:workspace-next и Enter (или кнопка Далее)";
+    }
+    hookChatCmd();
+    paintOnboardingFallback();
+  };
+  document.addEventListener("DOMContentLoaded",done);
+  setTimeout(done,400);setTimeout(done,1500);
+}
+bootFirstRun();
+function pullInbound(){
+  var el=document.getElementById("harness-1c-inbound");if(!el)return;
+  var raw=el.value||"";if(!raw)return;el.value="";
+  try{var pkt=JSON.parse(raw);if(pkt&&pkt.type==="harness.init"&&typeof pkt.needsFirstRun==="boolean"){window.__HARNESS_NEEDS_FIRST_RUN=pkt.needsFirstRun;}}catch(e){}
+  if(window.harnessDeliverResponse){try{window.harnessDeliverResponse(raw);}catch(e){}}
+}
+setInterval(pullInbound,300);
+function pollUiInject(){
+  var el=document.getElementById("harness-ui-inject");
+  if(!el)return;
+  var v=String(el.value||"").replace(/^\s+|\s+$/g,"");
+  if(!v)return;
+  el.value="";
+  if(v.indexOf("onb:")===0){onOnboardingClick(v.slice(4));return;}
+  if(v==="new-dialog"){onNewDialogClick();return;}
+}
+setInterval(pollUiInject,200);
+function pollChatOnb(){
+  var inp=document.getElementById("chatInput");
+  if(!inp)return;
+  var v=String(inp.value||"").replace(/^\s+|\s+$/g,"");
+  if(!v)return;
+  if(v.indexOf("onb:")===0){
+    inp.value="";
+    onOnboardingClick(v.slice(4));
+    return;
+  }
+  if((v==="/new"||v==="/dialog")&&window.__HARNESS_NEEDS_FIRST_RUN!==true){
+    inp.value="";
+    onNewDialogClick();
+  }
+}
+setInterval(pollChatOnb,250);
+})();</script>
