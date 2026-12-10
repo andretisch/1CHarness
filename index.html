@@ -4739,6 +4739,11 @@ async function applyHarnessInitPacket(data) {
   try {
     document.dispatchEvent(new CustomEvent('harness-init-applied', { detail: data }));
   } catch (_) { /* поле HTML 1С */ }
+  if (data.needsFirstRun === true) {
+    try {
+      document.dispatchEvent(new CustomEvent('harness-show-onboarding'));
+    } catch (_) { /* поле HTML 1С */ }
+  }
 }
 
 async function completeFirstRunSetup(partial) {
@@ -6410,6 +6415,9 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
             }
             elements.chatContainer.prepend(wrap);
             renderOnboardingStep();
+            try {
+                document.title = '1СХарнесс · настройка';
+            } catch (_) { /* 1С WebKit */ }
         }
 
         async function onboardingEnsureWorkspaceInfo() {
@@ -6683,9 +6691,6 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
                 await startNewSession();
             }
             await maybeStartOnboarding();
-            document.addEventListener('harness-init-applied', () => {
-                void maybeStartOnboarding();
-            });
             updateSendButtonState();
             updateComposeContext();
             updateContextMeter();
@@ -7691,7 +7696,12 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
         }
         async function restoreSessionsFromWorkspace() {
             if (!window.HarnessAgent?.invoke1cTool || !window.HarnessAgent?.loadSessionJsonViaBridge) return;
-            const listed = await window.HarnessAgent.invoke1cTool('fs_list', { path: 'sessions' });
+            let listed;
+            try {
+                listed = await window.HarnessAgent.invoke1cTool('fs_list', { path: 'sessions' });
+            } catch {
+                return;
+            }
             if (!listed.ok) return;
             const names = (listed.result?.entries || [])
                 .map((entry) => (typeof entry === 'string' ? entry : entry?.name))
@@ -7852,6 +7862,12 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
             else populateSessions();
             showStatus(`«${session.name}» удалён.`, 'info');
         }
+        document.addEventListener('harness-show-onboarding', () => {
+            void maybeStartOnboarding();
+        });
+        document.addEventListener('harness-init-applied', () => {
+            if (window.__HARNESS_NEEDS_FIRST_RUN !== false) void maybeStartOnboarding();
+        });
         if (window.HarnessAgent) {
             initialize();
         } else {
