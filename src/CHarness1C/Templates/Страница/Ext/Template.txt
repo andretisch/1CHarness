@@ -4617,6 +4617,9 @@ function wireHarnessDeliverResponse() {
       bridgeWaiters.delete(data.id);
       waiter.resolve(data);
     }
+    if (data?.type === 'harness.init') {
+      void applyHarnessInitPacket(data);
+    }
     try {
       document.dispatchEvent(new CustomEvent('harness-1c-response', { detail: data }));
     } catch (_) { /* поле HTML 1С не всегда доставляет detail */ }
@@ -4707,11 +4710,31 @@ function applyProviderPreset(providerId) {
 }
 
 function needsFirstRunSetup() {
+  if (typeof window !== 'undefined' && window.__HARNESS_NEEDS_FIRST_RUN === true) return true;
+  if (typeof window !== 'undefined' && window.__HARNESS_NEEDS_FIRST_RUN === false) return false;
   const c = getWorkspaceConfig();
-  if (c.setup?.complete) return false;
-  const key = String(c.connection?.apiKey || '').trim()
-    || (typeof window !== 'undefined' ? String(window.__HARNESS_LLM_API_KEY || '').trim() : '');
-  return !key;
+  return c.setup?.complete !== true;
+}
+
+async function applyHarnessInitPacket(data) {
+  if (!data || data.type !== 'harness.init') return;
+  if (typeof data.needsFirstRun === 'boolean' && typeof window !== 'undefined') {
+    window.__HARNESS_NEEDS_FIRST_RUN = data.needsFirstRun;
+  }
+  const root = data.workspace?.root;
+  if (root && typeof window !== 'undefined') {
+    window.__HARNESS_WORKSPACE_ROOT = root;
+  }
+  cache = null;
+  configReadyPromise = null;
+  try {
+    await ensureWorkspaceConfigLoaded();
+  } catch {
+    /* повторим после следующего ответа моста */
+  }
+  try {
+    document.dispatchEvent(new CustomEvent('harness-init-applied', { detail: data }));
+  } catch (_) { /* поле HTML 1С */ }
 }
 
 async function completeFirstRunSetup(partial) {
@@ -6072,7 +6095,7 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
     <script>
         const SESSION_INDEX_KEY = 'llamaChatIndex';
         const SESSION_DATA_PREFIX = 'llamaChatSession_';
-        const DEFAULT_SESSION_NAME = 'Новый чат';
+        const DEFAULT_SESSION_NAME = 'Новый диалог';
         const MAX_TEXT_FILE_EMBED_SIZE = 200 * 1024;
         const elements = {
             openAiBaseUrl: document.getElementById('openAiBaseUrl'),
@@ -6628,6 +6651,9 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
                 startNewSession();
             }
             await maybeStartOnboarding();
+            document.addEventListener('harness-init-applied', () => {
+                void maybeStartOnboarding();
+            });
             updateSendButtonState();
             updateComposeContext();
             updateContextMeter();
@@ -7720,21 +7746,32 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
         }
         async function startNewSession() {
             if (currentAbortController) currentAbortController.abort();
+            const prevId = currentSessionId;
+            const prevHistory = chatHistory.slice();
+            if (prevHistory.length && prevId) {
+                persistCurrentSession();
+            } else if (prevId) {
+                saveSessionIndex(getSessionIndex().filter(s => s.id !== prevId));
+                localStorage.removeItem(`${SESSION_DATA_PREFIX}${prevId}`);
+            }
+            currentSessionId = `s-${Date.now()}`;
             chatHistory = [];
-            currentSessionId = null;
             messageCounter = 0;
             clearStagedFiles();
+            const sessions = getSessionIndex().filter(s => s.id !== currentSessionId);
+            sessions.unshift({ id: currentSessionId, name: DEFAULT_SESSION_NAME, updatedAt: Date.now() });
+            saveSessionIndex(sessions);
             renderChatHistory();
-            showStatus("");
+            showStatus('Новый диалог', 'info');
             updateSendButtonState();
             populateSessions();
             updateComposeContext();
-            elements.chatInput.focus();
+            if (elements.chatInput && !onboardingActive) elements.chatInput.focus();
             await offerMapBuildIfNeeded();
         }
         function handleLoadSession(sessionId) {
             if (sessionId === currentSessionId) return;
-            const hasDraft = chatHistory.length > 0 && !currentSessionId;
+            const hasDraft = chatHistory.length > 0;
             if (hasDraft && !confirm('Текущий черновик не сохранён. Открыть другой чат?')) return;
             try {
                 const historyJson = localStorage.getItem(`${SESSION_DATA_PREFIX}${sessionId}`);
