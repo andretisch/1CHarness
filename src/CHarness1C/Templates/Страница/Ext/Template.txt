@@ -4716,6 +4716,11 @@ function needsFirstRunSetup() {
   return c.setup?.complete !== true;
 }
 
+function resetWorkspaceConfigLoad() {
+  cache = null;
+  configReadyPromise = null;
+}
+
 async function applyHarnessInitPacket(data) {
   if (!data || data.type !== 'harness.init') return;
   if (typeof data.needsFirstRun === 'boolean' && typeof window !== 'undefined') {
@@ -4725,12 +4730,11 @@ async function applyHarnessInitPacket(data) {
   if (root && typeof window !== 'undefined') {
     window.__HARNESS_WORKSPACE_ROOT = root;
   }
-  cache = null;
-  configReadyPromise = null;
+  resetWorkspaceConfigLoad();
   try {
-    await ensureWorkspaceConfigLoaded();
+    await kickWorkspaceConfigLoad();
   } catch {
-    /* повторим после следующего ответа моста */
+    /* мост ещё не обработал fs_read */
   }
   try {
     document.dispatchEvent(new CustomEvent('harness-init-applied', { detail: data }));
@@ -4789,7 +4793,12 @@ async function bootstrapLlmApiKeyFromLocalFile() {
 }
 
 async function loadWorkspaceConfig() {
-  const out = await invoke1cTool('fs_read', { path: CONFIG_PATH });
+  let out;
+  try {
+    out = await invoke1cTool('fs_read', { path: CONFIG_PATH });
+  } catch {
+    out = { ok: false };
+  }
   if (out.ok) {
     try {
       cache = mergeConfig(JSON.parse(out.result.content));
@@ -4843,14 +4852,18 @@ async function updateGenerationSettings(partial) {
 /** Запускать только после installStub1CPlatformOnBridge (см. harness-agent-boot.js). */
 let configReadyPromise = null;
 
-function ensureWorkspaceConfigLoaded() {
+function kickWorkspaceConfigLoad() {
   if (!configReadyPromise) {
-    configReadyPromise = loadWorkspaceConfig().catch((err) => {
-      configReadyPromise = null;
-      throw err;
+    configReadyPromise = loadWorkspaceConfig().catch(() => {
+      if (!cache) cache = mergeConfig(null);
+      return cache;
     });
   }
   return configReadyPromise;
+}
+
+function ensureWorkspaceConfigLoaded() {
+  return kickWorkspaceConfigLoad();
 }
 
 /** Прямой XHR к LLM (OpenAI-compatible или Ollama /api/chat), без локального прокси. */
@@ -5636,7 +5649,9 @@ installDomBridgeListener();
 wireHarnessDeliverResponse();
 installStub1CPlatformOnBridge(isReal1CBridge);
 
-const workspaceConfigReady = ensureWorkspaceConfigLoaded();
+if (!isReal1CBridge()) {
+  kickWorkspaceConfigLoad();
+}
 
 let cachedSystemPrompt = null;
 
@@ -6050,7 +6065,7 @@ async function loadSessionJsonViaBridge(sessionId) {
  * @param {Array<{role:string,content:string}>} p.turnMessages user/assistant for API (no ids)
  */
 async function runHarnessAgentTurn(p) {
-  await workspaceConfigReady;
+  await kickWorkspaceConfigLoad();
   const system = await ensureSystemPrompt();
   const messages = [{ role: 'system', content: system }, ...p.turnMessages];
   return runAgentTurn({
@@ -6062,11 +6077,10 @@ async function runHarnessAgentTurn(p) {
   });
 }
 
-window.HarnessAgent = {
+const HarnessAgentApi = {
   isReal1CBridge,
   enabled: harnessAgentEnabled,
   getAgentConfig,
-  workspaceConfigReady,
   loadWorkspaceConfig,
   getConnectionSettings,
   updateConnectionSettings,
@@ -6088,6 +6102,14 @@ window.HarnessAgent = {
   runMapBuilderSubagent,
   CONFIG_MAP_PATH,
 };
+
+window.HarnessAgent = HarnessAgentApi;
+Object.defineProperty(window.HarnessAgent, 'workspaceConfigReady', {
+  get() {
+    return kickWorkspaceConfigLoad();
+  },
+  enumerable: true,
+});
 
 document.dispatchEvent(new CustomEvent('harness-agent-ready'));
 
@@ -6626,6 +6648,16 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
             return window.HarnessAgent?.enabled?.() !== false;
         }
         async function initialize() {
+            if (harnessAgentMode() && harnessBackendEnabled()) {
+                await new Promise((resolve) => {
+                    if (window.__HARNESS_NEEDS_FIRST_RUN !== undefined) {
+                        resolve();
+                        return;
+                    }
+                    document.addEventListener('harness-init-applied', () => resolve(), { once: true });
+                    setTimeout(resolve, 2000);
+                });
+            }
             if (harnessAgentMode() && window.HarnessAgent?.workspaceConfigReady) {
                 await window.HarnessAgent.workspaceConfigReady;
             }
