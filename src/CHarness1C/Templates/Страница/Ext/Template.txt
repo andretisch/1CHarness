@@ -6646,9 +6646,9 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
             if (demoMode) {
                 const sessions = getSessionIndex();
                 if (sessions.length) openSessionSilently(sessions[0].id);
-                else startNewSession();
+                else await startNewSession();
             } else {
-                startNewSession();
+                await startNewSession();
             }
             await maybeStartOnboarding();
             document.addEventListener('harness-init-applied', () => {
@@ -7562,6 +7562,7 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
             return messageWrapper;
         }
         function renderChatHistory() {
+            const keepWizard = onboardingActive ? document.getElementById('onboardingWizard') : null;
             if (chatHistory.length === 0) {
                 elements.chatContainer.innerHTML = `<div class="kb-empty-state"><h2>1СХарнесс</h2><p class="kb-empty-lead">ИИ-агент на платформе 1С:Предприятие</p><p>Запросы, отчёты и инструменты выполняются через 1С. Напишите сообщение или нажмите «Новый диалог».</p></div>`;
             } else {
@@ -7569,6 +7570,9 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
                 elements.chatContainer.innerHTML = '';
                 chatHistory.forEach(message => elements.chatContainer.appendChild(createMessageElement(message)));
                 scrollToBottom();
+            }
+            if (keepWizard) {
+                elements.chatContainer.prepend(keepWizard);
             }
             updateComposeContext();
         }
@@ -7767,7 +7771,8 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
             populateSessions();
             updateComposeContext();
             if (elements.chatInput && !onboardingActive) elements.chatInput.focus();
-            await offerMapBuildIfNeeded();
+            const skipMapOffer = window.HarnessAgent?.needsFirstRunSetup?.() === true;
+            if (!skipMapOffer) await offerMapBuildIfNeeded();
         }
         function handleLoadSession(sessionId) {
             if (sessionId === currentSessionId) return;
