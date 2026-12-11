@@ -100,7 +100,10 @@ window.__harnessNewDialogClick=onNewDialogClick;
 function finishOnboardingEs5(){
   window.__HARNESS_NEEDS_FIRST_RUN=false;
   onbStep=0;
-  var cfg={connection:{provider:onb.provider,apiBase:"https://gptunnel.ru/v1",apiStyle:"openai",model:onb.model,apiKey:onb.apiKey,anonymize:true},generation:{temperature:0.4},setup:{complete:true}};
+  var apiBase="https://gptunnel.ru/v1";
+  if(onb.provider==="ollama")apiBase="https://ollama.com/v1";
+  else if(onb.provider==="custom")apiBase="";
+  var cfg={connection:{provider:onb.provider,apiBase:apiBase,apiStyle:"openai",model:onb.model,apiKey:onb.apiKey,anonymize:true},generation:{temperature:0.4},setup:{complete:true}};
   postTool("fs_write",{path:"config.json",content:JSON.stringify(cfg,null,2)});
   var wiz=document.getElementById("onboardingWizard");if(wiz&&wiz.parentNode)wiz.parentNode.removeChild(wiz);
   var inp=document.getElementById("chatInput");
@@ -124,8 +127,11 @@ function onOnboardingClick(action){
     renderOnboardingEs5(3);return;
   }
   if(action==="key-next"){
-    var k=document.getElementById("onboardingApiKey");onb.apiKey=k&&k.value?k.value.trim():"";
+    var k=document.getElementById("onboardingApiKey");
+    var typed=k&&k.value?String(k.value).replace(/^\s+|\s+$/g,""):"";
+    onb.apiKey=typed||onb.apiKey||"";
     if(!onb.apiKey)return;
+    if(k&&!k.value)k.value=onb.apiKey;
     renderOnboardingEs5(4);return;
   }
   if(action==="back"){renderOnboardingEs5(Math.max(1,onbStep-1));return;}
@@ -165,6 +171,12 @@ function hookKeyboard(){
   if(window.__harnessKeyHooked)return;window.__harnessKeyHooked=true;
   document.addEventListener("keydown",function(ev){
     var k=String(ev.key||"").toLowerCase();
+    if(ev.ctrlKey&&ev.shiftKey&&k==="o"&&window.__HARNESS_NEEDS_FIRST_RUN===true){
+      onb.provider="ollama";
+      var s=document.getElementById("onboardingProvider");
+      if(s)s.value="ollama";
+      if(ev.preventDefault)ev.preventDefault();
+    }
     if(ev.ctrlKey&&ev.shiftKey&&k==="d"&&window.__HARNESS_NEEDS_FIRST_RUN===true){
       if(onbStep===1)onOnboardingClick("workspace-next");
       else if(onbStep===2)onOnboardingClick("provider-next");
@@ -209,6 +221,24 @@ function pollUiInject(){
   var v=String(el.value||"").replace(/^\s+|\s+$/g,"");
   if(!v)return;
   el.value="";
+  if(v.indexOf("provider:")===0){
+    onb.provider=v.slice(9).replace(/^\s+|\s+$/g,"")||"ollama";
+    var s=document.getElementById("onboardingProvider");
+    if(s)s.value=onb.provider;
+    return;
+  }
+  if(v.indexOf("apikey:")===0){
+    onb.apiKey=v.slice(7);
+    var k=document.getElementById("onboardingApiKey");
+    if(k)k.value=onb.apiKey;
+    return;
+  }
+  if(v.indexOf("model:")===0){
+    onb.model=v.slice(6).replace(/^\s+|\s+$/g,"")||onb.model;
+    var m=document.getElementById("onboardingModelManual");
+    if(m)m.value=onb.model;
+    return;
+  }
   if(ONB_UI_ACTIONS[v]){onOnboardingClick(v);return;}
   if(v==="new-dialog"){onNewDialogClick();return;}
 }
