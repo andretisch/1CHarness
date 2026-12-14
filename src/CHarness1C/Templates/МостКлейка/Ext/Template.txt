@@ -1,6 +1,6 @@
 <script>window.__1CHarnessBackend=true;{{HARNESS_WORKSPACE_VARS}}(function(){
 var onbStep=1;
-var onb={workspace:"",provider:"gptunnel",apiKey:"",model:"qwen3-8b"};
+var onb={workspace:"",provider:"gptunnel",apiKey:"",model:"qwen3.8-max",models:[]};
 function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");}
 function postTool(tool,args){
   try{
@@ -45,8 +45,66 @@ function onbPanelsHtml(step,root){
   h+='<div class="kb-onboarding-panel'+(step===1?" active":"")+'" data-step="1"><p class="mb-2">Где хранить рабочую область (config.json, агенты, сессии)?</p><p class="small text-muted mb-2">По умолчанию: '+esc(root)+'</p><input type="text" class="form-control form-control-sm mb-2" id="onboardingWorkspacePath" value="'+esc(root)+'"><div class="kb-onboarding-actions">'+onbBtn("workspace-default","По умолчанию","btn btn-primary btn-sm","harness-onb-workspace-default")+onbBtn("workspace-next","Далее","btn btn-outline-secondary btn-sm","harness-onb-workspace-next","d")+'</div></div>';
   h+='<div class="kb-onboarding-panel'+(step===2?" active":"")+'" data-step="2"><p class="mb-2">Провайдер LLM (по умолчанию — GPTunnel):</p><select class="form-select form-select-sm mb-2" id="onboardingProvider"><option value="gptunnel">GPTunnel</option><option value="ollama">Ollama Cloud</option><option value="custom">Свой OpenAI-compatible</option></select><div class="kb-onboarding-actions">'+onbBtn("back","Назад","btn btn-outline-secondary btn-sm","harness-onb-back-2","b")+onbBtn("provider-next","Далее","btn btn-primary btn-sm","harness-onb-provider-next","d")+'</div></div>';
   h+='<div class="kb-onboarding-panel'+(step===3?" active":"")+'" data-step="3"><p class="mb-2">Введите API-ключ провайдера.</p><input type="password" class="form-control form-control-sm mb-2" id="onboardingApiKey" autocomplete="off" placeholder="API-ключ" value="'+esc(onb.apiKey)+'"><div class="kb-onboarding-actions">'+onbBtn("back","Назад","btn btn-outline-secondary btn-sm","harness-onb-back-3","b")+onbBtn("key-next","Далее","btn btn-primary btn-sm","harness-onb-key-next","d")+'</div></div>';
-  h+='<div class="kb-onboarding-panel'+(step===4?" active":"")+'" data-step="4"><p class="mb-2">Модель по умолчанию:</p><input type="text" class="form-control form-control-sm mb-2" id="onboardingModelManual" value="'+esc(onb.model)+'" placeholder="id модели"><div class="kb-onboarding-actions">'+onbBtn("back","Назад","btn btn-outline-secondary btn-sm","harness-onb-back-4","b")+onbBtn("finish","Сохранить и начать","btn btn-primary btn-sm","harness-onb-finish","s")+'</div></div>';
+  h+='<div class="kb-onboarding-panel'+(step===4?" active":"")+'" data-step="4"><p class="mb-2">Выберите модель из списка API:</p><div class="input-group input-group-sm mb-2"><select class="form-select" id="onboardingModelSelect" size="8"><option value="">— загрузка… —</option></select><a href="onboarding://load-models" role="button" class="btn btn-outline-secondary" id="harness-onb-load-models" data-onboarding="load-models"'+onbClickAttr("load-models")+'>Обновить</a></div><p class="small text-muted mb-0" id="onboardingModelStatus"></p><div class="kb-onboarding-actions">'+onbBtn("back","Назад","btn btn-outline-secondary btn-sm","harness-onb-back-4","b")+onbBtn("finish","Сохранить и начать","btn btn-primary btn-sm","harness-onb-finish","s")+'</div></div>';
   return h;
+}
+function providerApiBaseEs5(){
+  if(onb.provider==="ollama")return "https://ollama.com/v1";
+  if(onb.provider==="custom")return "";
+  return "https://gptunnel.ru/v1";
+}
+function fillOnboardingModelSelectEs5(models,preferred){
+  var sel=document.getElementById("onboardingModelSelect");if(!sel)return;
+  var list=models||[];
+  var pick=preferred||onb.model||"";
+  if(pick&&list.length){
+    var found=false,i;
+    for(i=0;i<list.length;i++){if(list[i]===pick){found=true;break;}}
+    if(!found)pick=list.indexOf("qwen3.8-max")>=0?"qwen3.8-max":list[0];
+  }
+  if(!pick&&list.length)pick=list.indexOf("qwen3.8-max")>=0?"qwen3.8-max":list[0];
+  var h="",i2;
+  if(!list.length)h='<option value="">— обновите список —</option>';
+  for(i2=0;i2<list.length;i2++){
+    h+='<option value="'+esc(list[i2])+'"'+(list[i2]===pick?' selected':'')+'>'+esc(list[i2])+'</option>';
+  }
+  sel.innerHTML=h;
+  if(pick)onb.model=pick;
+}
+function loadModelsEs5(){
+  var status=document.getElementById("onboardingModelStatus");
+  var base=providerApiBaseEs5();
+  if(!onb.apiKey){if(status)status.textContent="Сначала введите API-ключ.";return;}
+  if(!base){if(status)status.textContent="Для своего провайдера укажите модель вручную в настройках после входа.";return;}
+  if(status)status.textContent="Загрузка моделей…";
+  try{
+    var xhr=new XMLHttpRequest();
+    xhr.open("GET",base.replace(/\/+$/,"")+"/models",true);
+    xhr.setRequestHeader("Authorization","Bearer "+onb.apiKey);
+    xhr.timeout=60000;
+    xhr.onload=function(){
+      if(xhr.status<200||xhr.status>=300){
+        if(status)status.textContent="HTTP "+xhr.status;
+        return;
+      }
+      try{
+        var data=JSON.parse(xhr.responseText||"{}");
+        var raw=data&&data.data?data.data:[];
+        var models=[],i,id;
+        for(i=0;i<raw.length;i++){
+          id=typeof raw[i]==="string"?raw[i]:(raw[i]&&raw[i].id);
+          if(id)models.push(String(id));
+        }
+        models.sort();
+        onb.models=models;
+        fillOnboardingModelSelectEs5(models,onb.model);
+        if(status)status.textContent="Найдено моделей: "+models.length;
+      }catch(e){if(status)status.textContent="Не удалось разобрать список моделей";}
+    };
+    xhr.onerror=function(){if(status)status.textContent="Сеть: не удалось получить список моделей";};
+    xhr.ontimeout=function(){if(status)status.textContent="Таймаут /models";};
+    xhr.send();
+  }catch(e){if(status)status.textContent="Ошибка запроса моделей";}
 }
 function wireOnboardingButtons(root){
   var buttons=root.querySelectorAll("[data-onboarding]"),i,btn,act;
@@ -70,7 +128,7 @@ function wireStepEnter(step){
     el=document.getElementById("onboardingApiKey");
     if(el)el.onkeydown=function(ev){if(ev.key==="Enter"){onOnboardingClick("key-next");return false;}};
   }else if(step===4){
-    el=document.getElementById("onboardingModelManual");
+    el=document.getElementById("onboardingModelSelect");
     if(el)el.onkeydown=function(ev){if(ev.key==="Enter"){onOnboardingClick("finish");return false;}};
   }
 }
@@ -142,6 +200,10 @@ function renderOnboardingEs5(step){
   wrap.innerHTML='<div class="kb-msg-label">1СХарнесс — настройка</div><div class="kb-onboarding-steps">'+onbBadges(step)+'</div>'+onbPanelsHtml(step,rootPath);
   wireOnboardingButtons(wrap);
   wireStepEnter(step);
+  if(step===4){
+    fillOnboardingModelSelectEs5(onb.models,onb.model);
+    loadModelsEs5();
+  }
   try{document.title="1СХарнесс · настройка шаг "+step;}catch(e){}
 }
 window.__harnessOnbClick=onOnboardingClick;
@@ -183,9 +245,12 @@ function onOnboardingClick(action){
     if(k&&!k.value)k.value=onb.apiKey;
     renderOnboardingEs5(4);return;
   }
+  if(action==="load-models"){loadModelsEs5();return;}
   if(action==="back"){renderOnboardingEs5(Math.max(1,onbStep-1));return;}
   if(action==="finish"){
-    var m=document.getElementById("onboardingModelManual");if(m&&m.value)onb.model=m.value.trim();
+    var s=document.getElementById("onboardingModelSelect");
+    if(s&&s.value)onb.model=String(s.value).replace(/^\s+|\s+$/g,"");
+    if(!onb.model)return;
     finishOnboardingEs5();return;
   }
 }
@@ -258,7 +323,7 @@ function pullInbound(){
   if(window.harnessDeliverResponse){try{window.harnessDeliverResponse(raw);}catch(e){}}
 }
 setInterval(pullInbound,300);
-var ONB_UI_ACTIONS={ "workspace-default":1,"workspace-next":1,"provider-next":1,"key-next":1,"back":1,"finish":1 };
+var ONB_UI_ACTIONS={ "workspace-default":1,"workspace-next":1,"provider-next":1,"key-next":1,"load-models":1,"back":1,"finish":1 };
 function pollUiInject(){
   var el=document.getElementById("harness-ui-inject");
   if(!el)return;
@@ -279,8 +344,7 @@ function pollUiInject(){
   }
   if(v.indexOf("model:")===0){
     onb.model=v.slice(6).replace(/^\s+|\s+$/g,"")||onb.model;
-    var m=document.getElementById("onboardingModelManual");
-    if(m)m.value=onb.model;
+    fillOnboardingModelSelectEs5(onb.models,onb.model);
     return;
   }
   if(ONB_UI_ACTIONS[v]){onOnboardingClick(v);return;}

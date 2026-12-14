@@ -2834,15 +2834,15 @@ code.hljs {
                                 </select>
                             </div>
                             <div class="mb-3">
-                                <label for="openAiModel" class="form-label">Модель</label>
+                                <label for="openAiModelSelect" class="form-label">Модель</label>
                                 <div class="input-group mb-2">
                                     <select class="form-select" id="openAiModelSelect" aria-label="Модель из списка провайдера">
                                         <option value="">— загрузите список —</option>
                                     </select>
                                     <button type="button" class="btn btn-outline-secondary" id="refreshModelsBtn" title="Запросить /v1/models">Обновить</button>
                                 </div>
-                                <input type="text" class="form-control" id="openAiModel" value="qwen3-8b" placeholder="id модели">
-                                <div class="form-text">Список моделей — по API-ключу и базовому URL. Можно ввести id вручную.</div>
+                                <input type="text" class="form-control" id="openAiModel" value="qwen3.8-max" placeholder="id модели" hidden>
+                                <div class="form-text" id="openAiModelHint">Для GPTunnel модель выбирается только из списка API (<code>/v1/models</code>).</div>
                             </div>
                             <div class="mb-3">
                                 <label for="llmApiKey" class="form-label">API-ключ (Bearer)</label>
@@ -4209,7 +4209,7 @@ return He}()
 //# sourceMappingURL=bootstrap.bundle.min.js.map
 </script>
 <script>
-window.__HARNESS_DISK = {"config.json": "{\n  \"connection\": {\n    \"provider\": \"gptunnel\",\n    \"apiBase\": \"https://gptunnel.ru/v1\",\n    \"apiStyle\": \"openai\",\n    \"model\": \"qwen3-8b\",\n    \"apiKey\": \"\",\n    \"anonymize\": true\n  },\n  \"generation\": {\n    \"temperature\": 0.4\n  },\n  \"setup\": {\n    \"complete\": false\n  }\n}\n", "manifest.json": "[\n  \"config.json\",\n  \"manifest.json\",\n  \"agents/default.md\",\n  \"data/sample.txt\",\n  \"skills/query.md\",\n  \"sessions/.gitkeep\"\n]\n", "agents/default.md": "# 1СХарнесс — агент по умолчанию\n\nТы помощник на платформе 1С:Предприятие. Отвечай по-русски, кратко и по делу.\n\n## Инструменты\n\nФайлы только внутри workspace, через инструменты:\n\n- `fs_list`, `fs_read`, `fs_write`\n- `session_now` — дата сеанса\n- `calc` — арифметика\n- `find_in_chat` — поиск по сохранённым диалогам\n- `find_skill` — playbook в `skills/` и `agents/`\n- `draw_chart` — график bar, line или hbar\n\nЗапросы к базе, метаданные, отчёты и формы (`run_query`, `inspect_metadata`, `read_object`, `make_navlink`, `sketch_query`, `delegate_task`, `report_describe`, `report_run`, `report_compose`, `open_draft`) выполняются только в сеансе 1С. Не выдумывай строки выборки и не пиши в информационную базу.\n\nНе выдумывай содержимое файлов: если нужны данные — вызови инструмент.\n", "data/sample.txt": "Демо-файл для инструмента read_file.\nОбороты по счёту 51 за март 2026 — заглушка 1С.\n", "skills/query.md": "# Эскиз запроса\n\nКогда пользователь просит выборку из базы, не выдумывай результат.\n\n1. Уточни объект, период и измерения.\n2. Вызови `sketch_query` с формулировкой задачи.\n3. Текст запроса выполняет только `run_query` в сеансе 1С.\n4. Ссылки передавай как `{ \"type\", \"uuid\" }`.\n", "sessions/.gitkeep": ""}
+window.__HARNESS_DISK = {"config.json": "{\n  \"connection\": {\n    \"provider\": \"gptunnel\",\n    \"apiBase\": \"https://gptunnel.ru/v1\",\n    \"apiStyle\": \"openai\",\n    \"model\": \"qwen3.8-max\",\n    \"apiKey\": \"\",\n    \"anonymize\": true\n  },\n  \"generation\": {\n    \"temperature\": 0.4\n  },\n  \"setup\": {\n    \"complete\": false\n  }\n}\n", "manifest.json": "[\n  \"config.json\",\n  \"manifest.json\",\n  \"agents/default.md\",\n  \"data/sample.txt\",\n  \"skills/query.md\",\n  \"sessions/.gitkeep\"\n]\n", "agents/default.md": "# 1СХарнесс — агент по умолчанию\n\nТы помощник на платформе 1С:Предприятие. Отвечай по-русски, кратко и по делу.\n\n## Инструменты\n\nФайлы только внутри workspace, через инструменты:\n\n- `fs_list`, `fs_read`, `fs_write`\n- `session_now` — дата сеанса\n- `calc` — арифметика\n- `find_in_chat` — поиск по сохранённым диалогам\n- `find_skill` — playbook в `skills/` и `agents/`\n- `draw_chart` — график bar, line или hbar\n\nЗапросы к базе, метаданные, отчёты и формы (`run_query`, `inspect_metadata`, `read_object`, `make_navlink`, `sketch_query`, `delegate_task`, `report_describe`, `report_run`, `report_compose`, `open_draft`) выполняются только в сеансе 1С. Не выдумывай строки выборки и не пиши в информационную базу.\n\nНе выдумывай содержимое файлов: если нужны данные — вызови инструмент.\n", "data/sample.txt": "Демо-файл для инструмента read_file.\nОбороты по счёту 51 за март 2026 — заглушка 1С.\n", "skills/query.md": "# Эскиз запроса\n\nКогда пользователь просит выборку из базы, не выдумывай результат.\n\n1. Уточни объект, период и измерения.\n2. Вызови `sketch_query` с формулировкой задачи.\n3. Текст запроса выполняет только `run_query` в сеансе 1С.\n4. Ссылки передавай как `{ \"type\", \"uuid\" }`.\n", "sessions/.gitkeep": ""}
 </script>
 <script>
 /** Схемы инструментов по ТЗ 1СХарнесс (OpenAI tools). */
@@ -4657,7 +4657,7 @@ const LLM_PROVIDER_PRESETS = {
     label: 'GPTunnel',
     apiBase: 'https://gptunnel.ru/v1',
     apiStyle: 'openai',
-    defaultModel: 'qwen3-8b',
+    defaultModel: 'qwen3.8-max',
     referralUrl: GPTUNNEL_REFERRAL_URL,
   },
   ollama: {
@@ -4683,7 +4683,7 @@ const DEFAULT_CONFIG = {
     provider: 'gptunnel',
     apiBase: 'https://gptunnel.ru/v1',
     apiStyle: 'openai',
-    model: 'qwen3-8b',
+    model: 'qwen3.8-max',
     apiKey: '',
     anonymize: true,
   },
@@ -6149,6 +6149,7 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
             openAiBaseUrl: document.getElementById('openAiBaseUrl'),
             openAiModel: document.getElementById('openAiModel'),
             openAiModelSelect: document.getElementById('openAiModelSelect'),
+            openAiModelHint: document.getElementById('openAiModelHint'),
             refreshModelsBtn: document.getElementById('refreshModelsBtn'),
             llmProviderPreset: document.getElementById('llmProviderPreset'),
             llmCustomBaseRow: document.getElementById('llmCustomBaseRow'),
@@ -6316,20 +6317,53 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
             elements.llmCustomBaseRow.hidden = !show;
         }
 
+        function providerUsesModelCatalog(providerId) {
+            return providerId === 'gptunnel' || providerId === 'ollama';
+        }
+
+        function updateModelPickerVisibility(providerId) {
+            const catalog = providerUsesModelCatalog(providerId);
+            if (elements.openAiModel) elements.openAiModel.hidden = catalog;
+            if (elements.openAiModelSelect) {
+                // Для GPTunnel/Ollama показываем список API сразу (не только свёрнутый select).
+                elements.openAiModelSelect.size = catalog ? 10 : 1;
+            }
+            if (elements.openAiModelHint) {
+                elements.openAiModelHint.textContent = catalog
+                    ? 'Модель выбирается только из списка, который отдаёт API провайдера (/v1/models).'
+                    : 'Список моделей — по API-ключу и базовому URL. Можно ввести id вручную.';
+            }
+        }
+
         function fillModelSelectOptions(modelIds, selected) {
             if (!elements.openAiModelSelect) return;
-            const sel = String(selected || '').trim();
+            const list = Array.isArray(modelIds) ? modelIds : [];
+            let sel = String(selected || '').trim();
+            if (sel && list.length && !list.includes(sel)) {
+                sel = list.includes('qwen3.8-max') ? 'qwen3.8-max' : list[0];
+            }
             const opts = ['<option value="">— выберите модель —</option>'];
-            for (const id of modelIds) {
-                const esc = id.replace(/"/g, '&quot;');
+            for (const id of list) {
+                const esc = String(id).replace(/"/g, '&quot;');
                 const picked = id === sel ? ' selected' : '';
                 opts.push(`<option value="${esc}"${picked}>${esc}</option>`);
             }
             elements.openAiModelSelect.innerHTML = opts.join('');
+            if (sel && elements.openAiModel) elements.openAiModel.value = sel;
+            return sel;
         }
 
-        async function refreshModelsInSettings() {
-            if (!window.HarnessAgent?.fetchLlmModels) return;
+        function currentSettingsModelValue() {
+            const provider = elements.llmProviderPreset?.value || 'gptunnel';
+            if (providerUsesModelCatalog(provider)) {
+                return (elements.openAiModelSelect?.value || elements.openAiModel?.value || '').trim();
+            }
+            return (elements.openAiModel?.value || elements.openAiModelSelect?.value || '').trim();
+        }
+
+        async function refreshModelsInSettings(opts = {}) {
+            if (!window.HarnessAgent?.fetchLlmModels) return [];
+            const quiet = !!opts.quiet;
             const base = elements.openAiBaseUrl?.value.trim()
                 || window.HarnessAgent.getConnectionSettings().apiBase;
             const keyInput = elements.llmApiKey?.value?.trim();
@@ -6337,15 +6371,22 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
                 ? keyInput
                 : window.HarnessAgent.getConnectionSettings().apiKey;
             if (!String(key || '').trim()) {
-                showStatus('Укажите API-ключ, чтобы загрузить модели.', 'warning');
-                return;
+                if (!quiet) showStatus('Укажите API-ключ, чтобы загрузить модели.', 'warning');
+                return [];
             }
             if (elements.refreshModelsBtn) elements.refreshModelsBtn.disabled = true;
             try {
                 const { models, error } = await window.HarnessAgent.fetchLlmModels(base, key);
-                if (error) showStatus(`Модели: ${error}`, 'warning');
-                else showStatus(`Загружено моделей: ${models.length}`, 'success');
-                fillModelSelectOptions(models, elements.openAiModel?.value);
+                if (error) {
+                    if (!quiet) showStatus(`Модели: ${error}`, 'warning');
+                    return [];
+                }
+                if (!quiet) showStatus(`Загружено моделей: ${models.length}`, 'success');
+                const chosen = fillModelSelectOptions(models, elements.openAiModel?.value);
+                if (chosen && chosen !== window.HarnessAgent.getConnectionSettings().model) {
+                    await window.HarnessAgent.updateConnectionSettings({ model: chosen });
+                }
+                return models;
             } finally {
                 if (elements.refreshModelsBtn) elements.refreshModelsBtn.disabled = false;
             }
@@ -6355,6 +6396,7 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
             const presetPatch = window.HarnessAgent.applyProviderPreset(providerId);
             if (elements.llmProviderPreset) elements.llmProviderPreset.value = providerId;
             updateLlmCustomBaseRowVisibility(providerId);
+            updateModelPickerVisibility(providerId);
             if (elements.openAiBaseUrl && presetPatch.apiBase) {
                 elements.openAiBaseUrl.value = presetPatch.apiBase;
             }
@@ -6362,6 +6404,9 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
             if (elements.openAiModel && presetPatch.model) elements.openAiModel.value = presetPatch.model;
             if (persist && window.HarnessAgent?.updateConnectionSettings) {
                 await window.HarnessAgent.updateConnectionSettings(presetPatch);
+            }
+            if (providerUsesModelCatalog(providerId)) {
+                await refreshModelsInSettings({ quiet: true });
             }
         }
 
@@ -6372,12 +6417,16 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
             const provider = window.HarnessAgent.detectProviderFromConnection(c);
             if (elements.llmProviderPreset) elements.llmProviderPreset.value = provider;
             updateLlmCustomBaseRowVisibility(provider);
+            updateModelPickerVisibility(provider);
             if (elements.openAiBaseUrl) elements.openAiBaseUrl.value = c.apiBase || 'https://gptunnel.ru/v1';
-            if (elements.openAiModel) elements.openAiModel.value = c.model || 'qwen3-8b';
+            if (elements.openAiModel) elements.openAiModel.value = c.model || 'qwen3.8-max';
             if (elements.llmApiStyle) elements.llmApiStyle.value = c.apiStyle || 'openai';
             refreshLlmApiKeyFieldUi(c.apiKey);
             if (elements.anonymizeBeforeLlm) elements.anonymizeBeforeLlm.checked = c.anonymize !== false;
             updateComposeContext();
+            if (providerUsesModelCatalog(provider) && c.apiKey) {
+                await refreshModelsInSettings({ quiet: true });
+            }
         }
         async function saveAgentConnectionSettings() {
             if (!harnessAgentMode() || !window.HarnessAgent?.updateConnectionSettings) return;
@@ -6386,7 +6435,7 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
                 provider,
                 apiBase: elements.openAiBaseUrl?.value.trim(),
                 apiStyle: elements.llmApiStyle?.value,
-                model: elements.openAiModel?.value.trim(),
+                model: currentSettingsModelValue(),
             };
             const keyInput = elements.llmApiKey?.value?.trim();
             if (keyInput && keyInput !== LLM_API_KEY_MASK) patch.apiKey = keyInput;
@@ -6401,7 +6450,7 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
             workspacePath: '',
             provider: 'gptunnel',
             apiKey: '',
-            model: 'qwen3-8b',
+            model: 'qwen3.8-max',
             models: [],
         };
 
@@ -6499,12 +6548,12 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
                     </div>
                 </div>
                 <div class="kb-onboarding-panel ${onboardingState.step === 4 ? 'active' : ''}" data-step="4">
-                    <p class="mb-2">Выберите модель (запрос <code>/v1/models</code>):</p>
+                    <p class="mb-2">Выберите модель из списка API (<code>/v1/models</code>):</p>
                     <div class="input-group input-group-sm mb-2">
-                        <select class="form-select" id="onboardingModelSelect"></select>
+                        <select class="form-select" id="onboardingModelSelect" size="8"></select>
                         <button type="button" class="btn btn-outline-secondary" data-onboarding="load-models">Обновить</button>
                     </div>
-                    <input type="text" class="form-control form-control-sm mb-2" id="onboardingModelManual" placeholder="id модели">
+                    <input type="text" class="form-control form-control-sm mb-2" id="onboardingModelManual" placeholder="id модели" hidden>
                     <p class="small text-muted mb-0" id="onboardingModelStatus"></p>
                     <div class="kb-onboarding-actions">
                         <button type="button" class="btn btn-outline-secondary btn-sm" data-onboarding="back">Назад</button>
@@ -6544,13 +6593,22 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
             }
             const keyInput = document.getElementById('onboardingApiKey');
             if (keyInput && onboardingState.apiKey) keyInput.value = onboardingState.apiKey;
+            const catalog = providerUsesModelCatalog(onboardingState.provider);
             const modelManual = document.getElementById('onboardingModelManual');
-            if (modelManual) modelManual.value = onboardingState.model;
-            fillModelSelectOptions(onboardingState.models, onboardingState.model);
+            if (modelManual) {
+                modelManual.hidden = catalog;
+                modelManual.value = onboardingState.model;
+            }
             const modelSelect = document.getElementById('onboardingModelSelect');
             if (modelSelect) {
-                modelSelect.innerHTML = document.getElementById('openAiModelSelect')?.innerHTML
-                    || `<option value="">— обновите список —</option>`;
+                if (onboardingState.models.length) {
+                    modelSelect.innerHTML = onboardingState.models
+                        .map((id) => `<option value="${String(id).replace(/"/g, '&quot;')}">${id}</option>`)
+                        .join('');
+                    if (onboardingState.model) modelSelect.value = onboardingState.model;
+                } else {
+                    modelSelect.innerHTML = '<option value="">— обновите список —</option>';
+                }
             }
         }
 
@@ -6576,11 +6634,16 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
             if (status) status.textContent = `Найдено моделей: ${models.length}`;
             const sel = document.getElementById('onboardingModelSelect');
             if (sel) {
-                sel.innerHTML = models.map((id) => `<option value="${id.replace(/"/g, '&quot;')}">${id}</option>`).join('');
-                if (models.length && !onboardingState.model) {
-                    onboardingState.model = models[0];
+                let preferred = onboardingState.model;
+                if (preferred && models.length && !models.includes(preferred)) {
+                    preferred = models.includes('qwen3.8-max') ? 'qwen3.8-max' : models[0];
                 }
-                if (onboardingState.model) sel.value = onboardingState.model;
+                if (!preferred && models.length) preferred = models.includes('qwen3.8-max') ? 'qwen3.8-max' : models[0];
+                sel.innerHTML = models.map((id) => `<option value="${String(id).replace(/"/g, '&quot;')}">${id}</option>`).join('');
+                if (preferred) {
+                    onboardingState.model = preferred;
+                    sel.value = preferred;
+                }
             }
         }
 
@@ -6597,10 +6660,19 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
             const apiBase = onboardingState.provider === 'custom'
                 ? (customBase?.value.trim() || '')
                 : preset.apiBase;
-            const model = document.getElementById('onboardingModelManual')?.value.trim()
-                || document.getElementById('onboardingModelSelect')?.value
-                || onboardingState.model
-                || preset.defaultModel;
+            const catalog = providerUsesModelCatalog(onboardingState.provider);
+            const model = catalog
+                ? (document.getElementById('onboardingModelSelect')?.value
+                    || onboardingState.model
+                    || preset.defaultModel)
+                : (document.getElementById('onboardingModelManual')?.value.trim()
+                    || document.getElementById('onboardingModelSelect')?.value
+                    || onboardingState.model
+                    || preset.defaultModel);
+            if (catalog && !model) {
+                showStatus('Выберите модель из списка API.', 'warning');
+                return;
+            }
             const path = document.getElementById('onboardingWorkspacePath')?.value.trim()
                 || onboardingState.workspacePath;
             if (path) {
@@ -6667,9 +6739,18 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
             }
             if (action === 'finish') {
                 onboardingState.apiKey = document.getElementById('onboardingApiKey')?.value.trim() || onboardingState.apiKey;
-                onboardingState.model = document.getElementById('onboardingModelManual')?.value.trim()
-                    || document.getElementById('onboardingModelSelect')?.value
-                    || onboardingState.model;
+                if (providerUsesModelCatalog(onboardingState.provider)) {
+                    onboardingState.model = document.getElementById('onboardingModelSelect')?.value
+                        || onboardingState.model;
+                    if (!onboardingState.model) {
+                        showStatus('Выберите модель из списка API.', 'warning');
+                        return;
+                    }
+                } else {
+                    onboardingState.model = document.getElementById('onboardingModelManual')?.value.trim()
+                        || document.getElementById('onboardingModelSelect')?.value
+                        || onboardingState.model;
+                }
                 void finishOnboarding();
             }
         }
@@ -7074,6 +7155,7 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
                     void saveAgentConnectionSettings();
                 });
             }
+            updateModelPickerVisibility(elements.llmProviderPreset?.value || 'gptunnel');
             if (elements.openAiBaseUrl) elements.openAiBaseUrl.addEventListener('change', saveAgentConnectionSettings);
             if (elements.openAiModel) elements.openAiModel.addEventListener('change', saveAgentConnectionSettings);
             if (elements.llmApiStyle) elements.llmApiStyle.addEventListener('change', saveAgentConnectionSettings);
