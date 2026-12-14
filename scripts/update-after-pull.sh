@@ -7,17 +7,8 @@ cd "$ROOT"
 echo "== 1CHarness: обновление после pull =="
 git pull origin main
 
-python3 << PY
-from pathlib import Path
-root = Path("$ROOT")
-index = root / "index.html"
-template = root / "src/CHarness1C/Templates/Страница/Ext/Template.txt"
-src = index.read_bytes()
-bom = b"\xef\xbb\xbf"
-body = src[3:] if src.startswith(bom) else src
-template.write_bytes(bom + body)
-print("Template synced from index.html")
-PY
+# Монолит index.html + макет «Страница» собираются из СтраницаЧасти/ (UTF-8 без BOM).
+bash "$ROOT/scripts/assemble-page.sh"
 
 if compgen -G '/opt/1cv8t/x86_64/*/1cv8t' > /dev/null; then
   echo "Rebuilding 1CHarness.epf..."

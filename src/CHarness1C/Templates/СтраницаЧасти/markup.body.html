@@ -1,0 +1,187 @@
+<body>
+    <div id="harness-1c-bridge" style="display:none" aria-hidden="true" data-harness-bridge="1">
+        <input type="hidden" id="harness-1c-cmd" value="" />
+        <textarea id="harness-1c-outbound" style="display:none" aria-hidden="true"></textarea>
+        <textarea id="harness-1c-inbound" style="display:none" aria-hidden="true"></textarea>
+        <button type="button" id="harness-1c-signal" tabindex="-1" aria-hidden="true">.</button>
+    </div>
+    <input type="text" id="harness-ui-inject" autocomplete="off" tabindex="0"
+        style="position:fixed;left:6px;bottom:6px;width:1px;height:1px;opacity:0.01;z-index:10000;border:0;padding:0"
+        aria-hidden="true" />
+    <div id="harness-layout" class="kb-layout">
+        <header class="kb-top">
+            <div class="kb-top-inner">
+                <div class="kb-menu-wrap">
+                    <button type="button" id="headerMenuBtn" class="kb-menu-btn" aria-expanded="false" aria-haspopup="true" aria-controls="headerMenuDropdown" aria-label="Меню">
+                        <span class="kb-menu-burger" aria-hidden="true"></span>
+                    </button>
+                    <div id="headerMenuDropdown" class="kb-dropdown" role="menu" aria-label="Разделы" hidden>
+                        <button type="button" class="kb-dropdown-item" role="menuitem" id="headerSettingsBtn">Настройки</button>
+                    </div>
+                </div>
+                <div class="kb-brand">
+                    <h1 class="kb-sr">1СХарнесс</h1>
+                    <span class="kb-brand-word" aria-hidden="true"><span class="kb-brand-cr">1С</span><span class="kb-brand-domain">Харнесс</span></span>
+                </div>
+                <div class="kb-toolbar">
+                    <span id="headerStatus" class="kb-status" aria-live="polite"></span>
+                </div>
+            </div>
+        </header>
+        <div class="kb-body">
+            <div class="kb-sidebar-wrap" id="kbSidebarWrap">
+                <aside class="kb-sidebar" aria-label="Диалоги" id="kbSidebar">
+                    <div class="kb-sidebar-head">
+                        <div class="kb-sidebar-head-row">
+                            <h2 class="kb-sidebar-title">Диалоги</h2>
+                            <button type="button" id="sidebarToggle" class="kb-sidebar-toggle kb-btn kb-btn-secondary kb-btn-icon" aria-expanded="true" aria-controls="kbSidebar" aria-label="Свернуть список диалогов" title="Свернуть список диалогов">
+                                <span class="kb-sidebar-toggle-chevron" aria-hidden="true">‹</span>
+                            </button>
+                        </div>
+                        <button type="button" id="newChatBtn" class="kb-btn kb-btn-secondary kb-btn-block" accesskey="w">Новый диалог</button>
+                    </div>
+                    <ul id="sessionsList" class="kb-session-list" role="list"></ul>
+                </aside>
+            </div>
+            <button type="button" id="sidebarExpand" class="kb-sidebar-expand kb-btn kb-btn-secondary" aria-controls="kbSidebar" aria-label="Развернуть список диалогов" title="Развернуть список диалогов" hidden>
+                <span class="kb-sidebar-toggle-chevron" aria-hidden="true">›</span>
+                <span>Диалоги</span>
+            </button>
+            <div class="kb-panel">
+                <div class="kb-panel-stage">
+                    <div class="kb-chat-backdrop" aria-hidden="true"></div>
+                    <div id="kb-view-chat" class="kb-view kb-view-chat" role="region" aria-label="Чат">
+                        <main class="kb-main">
+                            <div class="kb-log-wrap">
+                                <div id="chatContainer" class="kb-log" role="log" aria-label="Переписка"></div>
+                            </div>
+                            <form id="chatForm" class="harness-compose-form" onsubmit="return false;">
+                                <input type="file" id="fileInput" class="kb-file-input" multiple>
+                                <div class="harness-compose-wrap">
+                                    <div id="stagedFilesArea" class="compose-files"></div>
+                                    <div class="compose-shell">
+                                        <label for="fileInput" class="compose-icon-btn mb-0" title="Прикрепить файлы" aria-label="Прикрепить файлы">+</label>
+                                        <textarea class="compose-input" id="chatInput" placeholder="Добавьте сообщение…" rows="1"></textarea>
+                                        <button type="button" class="compose-send" id="sendButton" title="Отправить" aria-label="Отправить"
+                                            onclick="if(window.__harnessSendFromComposer){window.__harnessSendFromComposer();}else if(window.__harnessTrySendChat){window.__harnessTrySendChat();}return false;"
+                                            onmousedown="if(window.__harnessSendFromComposer){window.__harnessSendFromComposer();}else if(window.__harnessTrySendChat){window.__harnessTrySendChat();}return false;">
+                                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+                                        </button>
+                                    </div>
+                                    <div class="compose-footer">
+                                        <span class="compose-context" id="composeContext">1СХарнесс</span>
+                                        <div class="compose-footer-end">
+                                            <span class="compose-status" id="statusBar" aria-hidden="true"></span>
+                                            <span class="context-meter" id="contextMeter" tabindex="0" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-html="true" title="Заполнение контекстного окна">
+                                                <svg class="context-ring" width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
+                                                    <circle class="context-ring-bg" cx="11" cy="11" r="9"></circle>
+                                                    <circle class="context-ring-fill" id="contextRingFill" cx="11" cy="11" r="9" stroke-dasharray="56.55" stroke-dashoffset="56.55"></circle>
+                                                </svg>
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </form>
+                        </main>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="modal fade" id="settingsModal" tabindex="-1" aria-labelledby="settingsModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="settingsModalLabel">Настройки</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+                </div>
+                <div class="modal-body">
+                    <ul class="nav nav-tabs flex-nowrap overflow-auto" role="tablist" style="scrollbar-width: thin;">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="tab-connection-btn" data-bs-toggle="tab" data-bs-target="#tab-connection" type="button" role="tab">Подключение</button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="tab-generation-btn" data-bs-toggle="tab" data-bs-target="#tab-generation" type="button" role="tab">Генерация</button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="tab-interface-btn" data-bs-toggle="tab" data-bs-target="#tab-interface" type="button" role="tab">Интерфейс</button>
+                        </li>
+                    </ul>
+                    <div class="tab-content pt-3">
+                        <div class="tab-pane fade show active" id="tab-connection" role="tabpanel">
+                            <div class="mb-3">
+                                <label for="llmProviderPreset" class="form-label">Провайдер LLM</label>
+                                <select class="form-select" id="llmProviderPreset">
+                                    <option value="gptunnel" selected>GPTunnel</option>
+                                    <option value="custom">Свой (OpenAI-compatible)</option>
+                                </select>
+                                <div class="form-text" id="llmProviderHint">Для GPTunnel базовый URL подставляется автоматически; нужен только API-ключ. <a href="https://gptunnel.ru/?ref=67ceccea3c209700015c55f0" target="_blank" rel="noopener">Регистрация</a> · API-ключ в кабинете (вкладка API), см. <a href="https://docs.gptunnel.ru/" target="_blank" rel="noopener">docs.gptunnel.ru</a>.</div>
+                            </div>
+                            <div class="mb-3" id="llmCustomBaseRow">
+                                <label for="openAiBaseUrl" class="form-label">Базовый URL API</label>
+                                <input type="url" class="form-control" id="openAiBaseUrl" placeholder="https://gptunnel.ru/v1" value="https://gptunnel.ru/v1">
+                                <div class="form-text">Прямой XHR к OpenAI-compatible API. GPTunnel: <code>https://gptunnel.ru/v1</code>.</div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="llmApiStyle" class="form-label">Стиль API</label>
+                                <select class="form-select" id="llmApiStyle">
+                                    <option value="openai" selected>OpenAI-compatible (/v1/chat/completions)</option>
+                                    <option value="ollama">Ollama (/api/chat)</option>
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label for="openAiModelSelect" class="form-label">Модель</label>
+                                <div class="input-group mb-2">
+                                    <select class="form-select" id="openAiModelSelect" aria-label="Модель из списка провайдера">
+                                        <option value="">— загрузите список —</option>
+                                    </select>
+                                    <button type="button" class="btn btn-outline-secondary" id="refreshModelsBtn" title="Запросить /v1/models">Обновить</button>
+                                </div>
+                                <input type="text" class="form-control" id="openAiModel" value="qwen3.8-flash" placeholder="id модели" hidden>
+                                <div class="form-text" id="openAiModelHint">Для GPTunnel модель выбирается только из списка API (<code>/v1/models</code>).</div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="llmApiKey" class="form-label">API-ключ (Bearer)</label>
+                                <input type="password" class="form-control" id="llmApiKey" autocomplete="off" placeholder="Ключ GPTunnel или другого провайдера">
+                                <div id="llmApiKeyHint" class="form-text">Файл <code>config.json</code> в рабочей области (мост 1С). Пустое поле + «Сохранить» — ключ не трогаем. GPTunnel: ключ во вкладке API кабинета — <a href="https://docs.gptunnel.ru/" target="_blank" rel="noopener">инструкция</a>.</div>
+                            </div>
+                            <div class="form-check mb-3">
+                                <input class="form-check-input" type="checkbox" id="anonymizeBeforeLlm" checked>
+                                <label class="form-check-label" for="anonymizeBeforeLlm">Анонимизировать перед отправкой в LLM</label>
+                                <div class="form-text">ИНН, телефон, почта и названия организаций заменяются метками. В ответе метки снова становятся исходными значениями. Фильтр стоит перед запросом к любому провайдеру.</div>
+                            </div>
+                            <div class="form-text mb-0">Инструменты — только через DOM-мост 1С (<code>#harness-1c-bridge</code>). Страница одна: в браузере платформу имитирует встроенный код; в обработке — <code>?backend=1c</code> и <code>harnessDeliverResponse</code>.</div>
+                        </div>
+                        <div class="tab-pane fade" id="tab-generation" role="tabpanel">
+                            <div class="mb-3"><label for="temperature" class="form-label">Температура</label><input type="number" class="form-control" id="temperature" min="0" max="2" step="0.1" value="0.7"><div class="form-text">Чем выше, тем разнообразнее ответ.</div></div>
+                            <div class="mb-0"><label for="contextWindow" class="form-label">Размер контекста</label><input type="number" class="form-control" id="contextWindow" min="1024" step="1024" value="32768"><div class="form-text">Для индикатора заполнения под полем ввода (токены).</div></div>
+                        </div>
+                        <div class="tab-pane fade" id="tab-interface" role="tabpanel">
+                            <div class="mb-3">
+                                <label for="paletteSelect" class="form-label">Цветовая палитра</label>
+                                <select class="form-select" id="paletteSelect">
+                                    <option value="krabobot">Крабобот (синий)</option>
+                                    <option value="taxi">1С Такси (шахматка)</option>
+                                </select>
+                                <div class="form-text">Цвета 1С Такси; подложка чата с логотипом — как у крабобота. Поле ввода — капсула.</div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="brightnessSelect" class="form-label">Яркость</label>
+                                <select class="form-select" id="brightnessSelect">
+                                    <option value="light">Светлая</option>
+                                    <option value="dark">Тёмная</option>
+                                </select>
+                            </div>
+                            <div class="form-check mb-0">
+                                <input class="form-check-input" type="checkbox" id="sidebarCollapsedPref">
+                                <label class="form-check-label" for="sidebarCollapsedPref">Сворачивать список диалогов при открытии</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Готово</button>
+                </div>
+            </div>
+        </div>
+    </div>

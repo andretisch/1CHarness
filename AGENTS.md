@@ -26,3 +26,4 @@
 - LLM — прямой XHR, настройки в `workspace/config.json` через мост 1С.
 - Сессии — `workspace/sessions/*.json`, агенты — `workspace/agents/*.md`.
 - В dev платформу имитирует `web/js/stub-1c-platform.js`; без отдельного Python HTTP-моста для чата.
+- UI-монолит (`index.html` / макет «Страница») собирается из `src/CHarness1C/Templates/СтраницаЧасти/` через `bash scripts/assemble-page.sh` (UTF-8 без BOM). `МостКлейка` — отдельный рантайм-слой, не часть статической склейки.

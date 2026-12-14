@@ -8,12 +8,23 @@
 
 | Путь | Назначение |
 |------|------------|
-| [`index.html`](index.html) | UI чата (стили и скрипты внутри) |
-| [`epf/1CHarness.epf`](epf/1CHarness.epf) | Внешняя обработка для 1С (тот же HTML в макете) |
+| [`src/CHarness1C/Templates/СтраницаЧасти/`](src/CHarness1C/Templates/СтраницаЧасти/) | Части UI (стили / разметка / vendor / данные / app); источник правды |
+| [`index.html`](index.html) | Собранный монолит UI (из частей, UTF-8 без BOM) |
+| [`epf/1CHarness.epf`](epf/1CHarness.epf) | Внешняя обработка для 1С (тот же HTML в макете «Страница») |
 | [`src/CHarness1C`](src/CHarness1C) | Исходники обработки; сборка: [`scripts/build-epf.sh`](scripts/build-epf.sh) |
 | [`workspace/`](workspace) | `config.json`, агенты, навыки; сессии и `data/map.md` в git не хранятся |
 
 Рабочая область на диске VM/агента: **`/workspace/workspace`**. На чужой конфигурации (не «ХарнессТест») учебные документы и самопроверка среза **не создаются**.
+
+## Сборка страницы из частей
+
+Источник UI — файлы в [`СтраницаЧасти/`](src/CHarness1C/Templates/СтраницаЧасти/) (`shell.head`, `styles`, `markup`, `scripts.vendor`, `data.disk`, `scripts.app`, `shell.tail`). После правок частей:
+
+```bash
+bash scripts/assemble-page.sh
+```
+
+Скрипт только склеивает части и пишет UTF-8 **без BOM** в [`index.html`](index.html) и [`Страница/Ext/Template.txt`](src/CHarness1C/Templates/Страница/Ext/Template.txt). Макет `МостКлейка` не входит в склейку (рантайм-слой 1С).
 
 ## Обновление после `git pull`
 
@@ -23,7 +34,7 @@
 bash scripts/update-after-pull.sh
 ```
 
-Скрипт подтягивает `main`, синхронизирует макет HTML с [`index.html`](index.html), при наличии платформы 1С пересобирает [`epf/1CHarness.epf`](epf/1CHarness.epf). **Обязательно закройте и снова откройте обработку в 1С** — иначе в памяти останется старая страница чата.
+Скрипт подтягивает `main`, пересобирает монолит из `СтраницаЧасти/`, при наличии платформы 1С пересобирает [`epf/1CHarness.epf`](epf/1CHarness.epf). **Обязательно закройте и снова откройте обработку в 1С** — иначе в памяти останется старая страница чата.
 
 ## Быстрый старт в 1С
 
