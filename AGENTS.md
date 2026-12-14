@@ -6,16 +6,15 @@
 
 1. **Автоматически:** из корня репозитория  
    `bash scripts/verify_harness.sh`  
-   (stub 1С, `workspace/config.json`, при наличии `OLLAMA_API_KEY` — короткий запрос к LLM).
+   (макеты, BSL-склейка, seed в `СтраницаДанные` / `__HARNESS_DISK`; локальный `/workspace/` в git не входит).
 
-2. **UI / агент в браузере** (если менялись `index.html`, `web/js/*`, темы, чат):  
-   - `python3 scripts/harness_dev.py` (статика; LLM — прямой XHR на URL из `config.json`);  
-   - открыть `http://127.0.0.1:<port>/index.html`;  
-   - **Enter** (без Ctrl) отправляет сообщение; ответ модели появляется в диалоге.  
+2. **UI / агент в браузере** (если менялись `index.html`, темы, чат):  
+   - собрать опциональный `index.html` через `python3 scripts/build-index-html.py` (только browser/dev; продукт — макеты в 1С);  
+   - открыть статику локально; LLM — прямой XHR по настройкам из runtime workspace / UI.  
    - опционально: `node scripts/browser_smoke_chat.mjs` (нужен `npm install playwright` в корне).
 
-3. **EPF / 1С** (если менялись `src/1CHarness/`):  
-   навыки **epf-build** / **epf-dump** (cc-1c-skills), без shell-обёрток в репо.
+3. **EPF / 1С** (если менялись `src/CHarness1C/`):  
+   навыки **epf-build** / **epf-dump** (cc-1c-skills), без shell-обёрток в репо как продуктового пути.
 
 4. **Итог пользователю:** кратко написать, *что* проверили и *результат* (OK / что сломалось и как чинили). Не сдавать «вслепую» без хотя бы `verify_harness.sh` для затронутого JS/агента.
 
@@ -23,7 +22,7 @@
 
 ## Архитектура (кратко)
 
-- LLM — прямой XHR, настройки в `workspace/config.json` через мост 1С.
-- Сессии — `workspace/sessions/*.json`, агенты — `workspace/agents/*.md`.
-- В dev платформу имитирует `web/js/stub-1c-platform.js`; без отдельного Python HTTP-моста для чата.
-- UI страницы — TextDocument-макеты (`СтраницаКаркас` / `Стили` / `Разметка` / `Данные` / `Скрипт`); склейка в 1С: `ТекстСтраницыЧата()` через `СтрСоединить` + `ПолучитьМакет`. `МостКлейка` — тонкий рантайм-слой после `<head>`. Не считать bash/shell продуктовой сборкой страницы (на Windows bash нет). EPF — Designer (`build-epf.sh`); v8unpack multi-maket ненадёжен.
+- Runtime workspace (config, agents, skills, sessions, data) распаковывается из EPF в AppData (или выбранный путь) при первом запуске; в git живого дерева `/workspace/` нет.
+- LLM — прямой XHR; настройки и ключ — в runtime `config.json` / UI / `llm-api-key.local` (секреты не коммитить).
+- Сессии и агенты — файлы в runtime workspace пользователя.
+- UI страницы — TextDocument-макеты (`СтраницаКаркас` / `Стили` / `Разметка` / `Данные` / `Скрипт`); склейка в 1С: `ТекстСтраницыЧата()` через `СтрСоединить` + `ПолучитьМакет`. `МостКлейка` — тонкий рантайм-слой после `<head>`. Не считать bash/shell продуктовой сборкой страницы (на Windows bash нет). EPF — Designer; v8unpack multi-maket ненадёжен.
