@@ -10,18 +10,10 @@
 # Локальные прогоны обработки
 /epf/*.log
 
-# Сессии агента (JSON в workspace)
-workspace/sessions/*.json
-!workspace/sessions/.gitkeep
-
-# Карта конфигурации собирается субагентом в базе (data/map.md)
-workspace/data/map.md
-
-# Секреты LLM — не коммитить. В git только образец workspace/config.json с пустым apiKey.
-# Реальный ключ: UI «Настройки → Подключение» или одна строка в llm-api-key.local.
-workspace/llm-api-key.local
-workspace/*.local
-workspace/config.local.json
+# Runtime workspace: skills/agents/config/sessions/data создаются
+# распаковкой из EPF в AppData (или выбранную папку) при первом запуске.
+# Не держим живое дерево workspace в git — только локально у пользователя.
+/workspace/
 
 **/__pycache__/
 *.pyc
