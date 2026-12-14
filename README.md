@@ -1,6 +1,6 @@
 # 1СХарнесс
 
-Чат-агент для 1С:Предприятие: диалог в стиле [крабобот](https://github.com/andretisch/krabobot), инструменты сеанса через DOM-мост обработки, LLM — OpenAI-compatible API (по умолчанию Ollama Cloud).
+Чат-агент для 1С:Предприятие: диалог в стиле [крабобот](https://github.com/andretisch/krabobot), инструменты сеанса через DOM-мост обработки, LLM — OpenAI-compatible API (по умолчанию [GPTunnel](https://gptunnel.ru/?ref=67ceccea3c209700015c55f0)).
 
 Главный сценарий для **вопросов по данным базы** — один вызов **`explore_data`**: внутри 1С работает субагент (метаданные, запросы), в чат возвращается только краткий **summary** и trace. Опирается на карту **`data/map.md`**, которую база собирает сама при первом диалоге.
 
@@ -29,7 +29,7 @@ bash scripts/update-after-pull.sh
 
 1. Откройте [`epf/1CHarness.epf`](epf/1CHarness.epf) в своей базе. На предупреждении о небезопасных действиях — **Да**.
 2. **Новый диалог**: если нет `data/map.md` для этой конфигурации, в чате предложат построить карту — **Да** / **Нет**. Сборка — субагент по [`skills/config-map.md`](workspace/skills/config-map.md).
-3. **Настройки → Подключение**: `https://ollama.com/v1`, модель `gemma4:31b-cloud`, **API Key** Ollama Cloud → пишется в `workspace/config.json`. Альтернатива: файл **`workspace/llm-api-key.local`** (одна строка, не в git) — подхватывается при старте страницы в 1С.
+3. **Настройки → Подключение**: провайдер GPTunnel (`https://gptunnel.ru/v1`), модель из списка `/v1/models` (по умолчанию `qwen3.8-flash`), **API-ключ** из кабинета (вкладка API, см. [docs.gptunnel.ru](https://docs.gptunnel.ru/)) → `workspace/config.json`. Альтернатива: файл **`workspace/llm-api-key.local`** (одна строка, не в git) — подхватывается при старте страницы в 1С.
 4. Enter — отправить сообщение; Shift+Enter — новая строка.
 
 Для тестового среза **ХарнессТест** при первом открытии создаются номенклатура, цены и проведённая накладная (оборот продаж **2 980**).

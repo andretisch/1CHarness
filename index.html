@@ -2816,15 +2816,14 @@ code.hljs {
                                 <label for="llmProviderPreset" class="form-label">Провайдер LLM</label>
                                 <select class="form-select" id="llmProviderPreset">
                                     <option value="gptunnel" selected>GPTunnel</option>
-                                    <option value="ollama">Ollama Cloud</option>
                                     <option value="custom">Свой (OpenAI-compatible)</option>
                                 </select>
-                                <div class="form-text">Для GPTunnel базовый URL подставляется автоматически; нужен только API-ключ.</div>
+                                <div class="form-text" id="llmProviderHint">Для GPTunnel базовый URL подставляется автоматически; нужен только API-ключ. <a href="https://gptunnel.ru/?ref=67ceccea3c209700015c55f0" target="_blank" rel="noopener">Регистрация</a> · API-ключ в кабинете (вкладка API), см. <a href="https://docs.gptunnel.ru/" target="_blank" rel="noopener">docs.gptunnel.ru</a>.</div>
                             </div>
                             <div class="mb-3" id="llmCustomBaseRow">
                                 <label for="openAiBaseUrl" class="form-label">Базовый URL API</label>
                                 <input type="url" class="form-control" id="openAiBaseUrl" placeholder="https://gptunnel.ru/v1" value="https://gptunnel.ru/v1">
-                                <div class="form-text">Прямой XHR. GPTunnel: <code>https://gptunnel.ru/v1</code>. Ollama Cloud: <code>https://ollama.com/v1</code>.</div>
+                                <div class="form-text">Прямой XHR к OpenAI-compatible API. GPTunnel: <code>https://gptunnel.ru/v1</code>.</div>
                             </div>
                             <div class="mb-3">
                                 <label for="llmApiStyle" class="form-label">Стиль API</label>
@@ -2841,13 +2840,13 @@ code.hljs {
                                     </select>
                                     <button type="button" class="btn btn-outline-secondary" id="refreshModelsBtn" title="Запросить /v1/models">Обновить</button>
                                 </div>
-                                <input type="text" class="form-control" id="openAiModel" value="qwen3.8-max" placeholder="id модели" hidden>
+                                <input type="text" class="form-control" id="openAiModel" value="qwen3.8-flash" placeholder="id модели" hidden>
                                 <div class="form-text" id="openAiModelHint">Для GPTunnel модель выбирается только из списка API (<code>/v1/models</code>).</div>
                             </div>
                             <div class="mb-3">
                                 <label for="llmApiKey" class="form-label">API-ключ (Bearer)</label>
                                 <input type="password" class="form-control" id="llmApiKey" autocomplete="off" placeholder="Ключ GPTunnel или другого провайдера">
-                                <div id="llmApiKeyHint" class="form-text">Файл <code>config.json</code> в рабочей области (мост 1С). Пустое поле + «Сохранить» — ключ не трогаем.</div>
+                                <div id="llmApiKeyHint" class="form-text">Файл <code>config.json</code> в рабочей области (мост 1С). Пустое поле + «Сохранить» — ключ не трогаем. GPTunnel: ключ во вкладке API кабинета — <a href="https://docs.gptunnel.ru/" target="_blank" rel="noopener">инструкция</a>.</div>
                             </div>
                             <div class="form-check mb-3">
                                 <input class="form-check-input" type="checkbox" id="anonymizeBeforeLlm" checked>
@@ -4209,7 +4208,7 @@ return He}()
 //# sourceMappingURL=bootstrap.bundle.min.js.map
 </script>
 <script>
-window.__HARNESS_DISK = {"config.json": "{\n  \"connection\": {\n    \"provider\": \"gptunnel\",\n    \"apiBase\": \"https://gptunnel.ru/v1\",\n    \"apiStyle\": \"openai\",\n    \"model\": \"qwen3.8-max\",\n    \"apiKey\": \"\",\n    \"anonymize\": true\n  },\n  \"generation\": {\n    \"temperature\": 0.4\n  },\n  \"setup\": {\n    \"complete\": false\n  }\n}\n", "manifest.json": "[\n  \"config.json\",\n  \"manifest.json\",\n  \"agents/default.md\",\n  \"data/sample.txt\",\n  \"skills/query.md\",\n  \"sessions/.gitkeep\"\n]\n", "agents/default.md": "# 1СХарнесс — агент по умолчанию\n\nТы помощник на платформе 1С:Предприятие. Отвечай по-русски, кратко и по делу.\n\n## Инструменты\n\nФайлы только внутри workspace, через инструменты:\n\n- `fs_list`, `fs_read`, `fs_write`\n- `session_now` — дата сеанса\n- `calc` — арифметика\n- `find_in_chat` — поиск по сохранённым диалогам\n- `find_skill` — playbook в `skills/` и `agents/`\n- `draw_chart` — график bar, line или hbar\n\nЗапросы к базе, метаданные, отчёты и формы (`run_query`, `inspect_metadata`, `read_object`, `make_navlink`, `sketch_query`, `delegate_task`, `report_describe`, `report_run`, `report_compose`, `open_draft`) выполняются только в сеансе 1С. Не выдумывай строки выборки и не пиши в информационную базу.\n\nНе выдумывай содержимое файлов: если нужны данные — вызови инструмент.\n", "data/sample.txt": "Демо-файл для инструмента read_file.\nОбороты по счёту 51 за март 2026 — заглушка 1С.\n", "skills/query.md": "# Эскиз запроса\n\nКогда пользователь просит выборку из базы, не выдумывай результат.\n\n1. Уточни объект, период и измерения.\n2. Вызови `sketch_query` с формулировкой задачи.\n3. Текст запроса выполняет только `run_query` в сеансе 1С.\n4. Ссылки передавай как `{ \"type\", \"uuid\" }`.\n", "sessions/.gitkeep": ""}
+window.__HARNESS_DISK = {"config.json": "{\n  \"connection\": {\n    \"provider\": \"gptunnel\",\n    \"apiBase\": \"https://gptunnel.ru/v1\",\n    \"apiStyle\": \"openai\",\n    \"model\": \"qwen3.8-flash\",\n    \"apiKey\": \"\",\n    \"anonymize\": true\n  },\n  \"generation\": {\n    \"temperature\": 0.4\n  },\n  \"setup\": {\n    \"complete\": false\n  }\n}\n", "manifest.json": "[\n  \"config.json\",\n  \"manifest.json\",\n  \"agents/default.md\",\n  \"data/sample.txt\",\n  \"skills/query.md\",\n  \"sessions/.gitkeep\"\n]\n", "agents/default.md": "# 1СХарнесс — агент по умолчанию\n\nТы помощник на платформе 1С:Предприятие. Отвечай по-русски, кратко и по делу.\n\n## Инструменты\n\nФайлы только внутри workspace, через инструменты:\n\n- `fs_list`, `fs_read`, `fs_write`\n- `session_now` — дата сеанса\n- `calc` — арифметика\n- `find_in_chat` — поиск по сохранённым диалогам\n- `find_skill` — playbook в `skills/` и `agents/`\n- `draw_chart` — график bar, line или hbar\n\nЗапросы к базе, метаданные, отчёты и формы (`run_query`, `inspect_metadata`, `read_object`, `make_navlink`, `sketch_query`, `delegate_task`, `report_describe`, `report_run`, `report_compose`, `open_draft`) выполняются только в сеансе 1С. Не выдумывай строки выборки и не пиши в информационную базу.\n\nНе выдумывай содержимое файлов: если нужны данные — вызови инструмент.\n", "data/sample.txt": "Демо-файл для инструмента read_file.\nОбороты по счёту 51 за март 2026 — заглушка 1С.\n", "skills/query.md": "# Эскиз запроса\n\nКогда пользователь просит выборку из базы, не выдумывай результат.\n\n1. Уточни объект, период и измерения.\n2. Вызови `sketch_query` с формулировкой задачи.\n3. Текст запроса выполняет только `run_query` в сеансе 1С.\n4. Ссылки передавай как `{ \"type\", \"uuid\" }`.\n", "sessions/.gitkeep": ""}
 </script>
 <script>
 /** Схемы инструментов по ТЗ 1СХарнесс (OpenAI tools). */
@@ -4648,8 +4647,10 @@ function wireHarnessDeliverResponse() {
 
 const CONFIG_PATH = 'config.json';
 
-/** Реферальная ссылка на регистрацию GPTunnel (можно заменить на свою). */
-const GPTUNNEL_REFERRAL_URL = 'https://gptunnel.ru/?ref=andretisch';
+/** Реферальная ссылка на регистрацию GPTunnel. */
+const GPTUNNEL_REFERRAL_URL = 'https://gptunnel.ru/?ref=67ceccea3c209700015c55f0';
+/** Официальная справка: API-ключ во вкладке API кабинета. */
+const GPTUNNEL_API_DOCS_URL = 'https://docs.gptunnel.ru/';
 
 const LLM_PROVIDER_PRESETS = {
   gptunnel: {
@@ -4657,16 +4658,9 @@ const LLM_PROVIDER_PRESETS = {
     label: 'GPTunnel',
     apiBase: 'https://gptunnel.ru/v1',
     apiStyle: 'openai',
-    defaultModel: 'qwen3.8-max',
+    defaultModel: 'qwen3.8-flash',
     referralUrl: GPTUNNEL_REFERRAL_URL,
-  },
-  ollama: {
-    id: 'ollama',
-    label: 'Ollama Cloud',
-    apiBase: 'https://ollama.com/v1',
-    apiStyle: 'openai',
-    defaultModel: 'gemma3:27b',
-    referralUrl: 'https://ollama.com/',
+    docsUrl: GPTUNNEL_API_DOCS_URL,
   },
   custom: {
     id: 'custom',
@@ -4675,6 +4669,7 @@ const LLM_PROVIDER_PRESETS = {
     apiStyle: 'openai',
     defaultModel: '',
     referralUrl: '',
+    docsUrl: '',
   },
 };
 
@@ -4683,7 +4678,7 @@ const DEFAULT_CONFIG = {
     provider: 'gptunnel',
     apiBase: 'https://gptunnel.ru/v1',
     apiStyle: 'openai',
-    model: 'qwen3.8-max',
+    model: 'qwen3.8-flash',
     apiKey: '',
     anonymize: true,
   },
@@ -4712,7 +4707,7 @@ function detectProviderFromConnection(conn) {
   if (explicit && LLM_PROVIDER_PRESETS[explicit]) return explicit;
   const base = String(conn?.apiBase || '');
   if (/gptunnel\.ru/i.test(base)) return 'gptunnel';
-  if (/ollama\.com/i.test(base)) return 'ollama';
+  // Бывший пресет Ollama Cloud → «Свой» (OpenAI-compatible).
   return 'custom';
 }
 
@@ -4950,7 +4945,7 @@ function formatLlmClientError(err) {
       + 'или положите ключ одной строкой в `workspace/llm-api-key.local` и перезапустите обработку в 1С.';
   }
   if (/HTTP\s*402\b/i.test(msg) || /Payment Required|credits|subscribe/i.test(msg)) {
-    return 'Нет кредитов у провайдера LLM (HTTP 402). Пополните баланс Ollama Cloud или смените apiBase/модель; '
+    return 'Нет кредитов у провайдера LLM (HTTP 402). Пополните баланс или смените apiBase/модель; '
       + 'карта может быть записана в упрощённом виде без вызова модели.';
   }
   return msg.length > 600 ? `${msg.slice(0, 597)}…` : msg;
@@ -6116,6 +6111,7 @@ const HarnessAgentApi = {
   fetchLlmModels,
   LLM_PROVIDER_PRESETS,
   GPTUNNEL_REFERRAL_URL,
+  GPTUNNEL_API_DOCS_URL,
   detectProviderFromConnection,
   applyProviderPreset,
   runHarnessAgentTurn,
@@ -6301,31 +6297,33 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
                 elements.llmApiKey.value = '';
                 elements.llmApiKey.placeholder = key
                     ? `Ключ задан (${key.length} симв.) — введите новый, чтобы заменить`
-                    : 'Ollama Cloud — ключ с ollama.com';
+                    : 'API-ключ GPTunnel или своего провайдера';
             }
             if (hint) {
+                const docs = window.HarnessAgent.GPTUNNEL_API_DOCS_URL || 'https://docs.gptunnel.ru/';
                 const base = 'Хранится в <code>config.json</code>. Пустое поле при сохранении — оставить текущий ключ.';
+                const gptHint = ` GPTunnel: ключ во вкладке API кабинета — <a href="${docs}" target="_blank" rel="noopener">инструкция</a>.`;
                 hint.innerHTML = key
-                    ? `${base} Сейчас: <strong>${key.length} символов</strong> (в поле не показываем).`
-                    : `${base} Ключ не задан.`;
+                    ? `${base} Сейчас: <strong>${key.length} символов</strong> (в поле не показываем).${gptHint}`
+                    : `${base} Ключ не задан.${gptHint}`;
             }
         }
 
         function updateLlmCustomBaseRowVisibility(providerId) {
             if (!elements.llmCustomBaseRow) return;
-            const show = providerId === 'custom' || providerId === 'ollama';
+            const show = providerId === 'custom';
             elements.llmCustomBaseRow.hidden = !show;
         }
 
         function providerUsesModelCatalog(providerId) {
-            return providerId === 'gptunnel' || providerId === 'ollama';
+            return providerId === 'gptunnel';
         }
 
         function updateModelPickerVisibility(providerId) {
             const catalog = providerUsesModelCatalog(providerId);
             if (elements.openAiModel) elements.openAiModel.hidden = catalog;
             if (elements.openAiModelSelect) {
-                // Для GPTunnel/Ollama показываем список API сразу (не только свёрнутый select).
+                // Для GPTunnel показываем список API сразу (не только свёрнутый select).
                 elements.openAiModelSelect.size = catalog ? 10 : 1;
             }
             if (elements.openAiModelHint) {
@@ -6340,7 +6338,7 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
             const list = Array.isArray(modelIds) ? modelIds : [];
             let sel = String(selected || '').trim();
             if (sel && list.length && !list.includes(sel)) {
-                sel = list.includes('qwen3.8-max') ? 'qwen3.8-max' : list[0];
+                sel = list.includes('qwen3.8-flash') ? 'qwen3.8-flash' : list[0];
             }
             const opts = ['<option value="">— выберите модель —</option>'];
             for (const id of list) {
@@ -6382,9 +6380,12 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
                     return [];
                 }
                 if (!quiet) showStatus(`Загружено моделей: ${models.length}`, 'success');
-                const chosen = fillModelSelectOptions(models, elements.openAiModel?.value);
-                if (chosen && chosen !== window.HarnessAgent.getConnectionSettings().model) {
+                const prev = String(window.HarnessAgent.getConnectionSettings().model || elements.openAiModel?.value || '').trim();
+                const chosen = fillModelSelectOptions(models, prev);
+                // Не перезаписываем модель при каждом refresh: только если прежняя отсутствует в каталоге.
+                if (chosen && prev && !models.includes(prev) && chosen !== prev) {
                     await window.HarnessAgent.updateConnectionSettings({ model: chosen });
+                    if (elements.openAiModel) elements.openAiModel.value = chosen;
                 }
                 return models;
             } finally {
@@ -6419,7 +6420,7 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
             updateLlmCustomBaseRowVisibility(provider);
             updateModelPickerVisibility(provider);
             if (elements.openAiBaseUrl) elements.openAiBaseUrl.value = c.apiBase || 'https://gptunnel.ru/v1';
-            if (elements.openAiModel) elements.openAiModel.value = c.model || 'qwen3.8-max';
+            if (elements.openAiModel) elements.openAiModel.value = c.model || 'qwen3.8-flash';
             if (elements.llmApiStyle) elements.llmApiStyle.value = c.apiStyle || 'openai';
             refreshLlmApiKeyFieldUi(c.apiKey);
             if (elements.anonymizeBeforeLlm) elements.anonymizeBeforeLlm.checked = c.anonymize !== false;
@@ -6450,7 +6451,7 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
             workspacePath: '',
             provider: 'gptunnel',
             apiKey: '',
-            model: 'qwen3.8-max',
+            model: 'qwen3.8-flash',
             models: [],
         };
 
@@ -6515,6 +6516,7 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
             }).join('');
             const presets = window.HarnessAgent.LLM_PROVIDER_PRESETS;
             const gptRef = presets.gptunnel.referralUrl;
+            const gptDocs = presets.gptunnel.docsUrl || window.HarnessAgent.GPTUNNEL_API_DOCS_URL || 'https://docs.gptunnel.ru/';
             panelsEl.innerHTML = `
                 <div class="kb-onboarding-panel ${onboardingState.step === 1 ? 'active' : ''}" data-step="1">
                     <p class="mb-2">Где хранить рабочую область (config.json, агенты, сессии)?</p>
@@ -6529,9 +6531,9 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
                     <p class="mb-2">Провайдер LLM (по умолчанию — GPTunnel):</p>
                     <select class="form-select form-select-sm mb-2" id="onboardingProvider">
                         <option value="gptunnel">GPTunnel</option>
-                        <option value="ollama">Ollama Cloud</option>
                         <option value="custom">Свой OpenAI-compatible</option>
                     </select>
+                    <p class="small text-muted mb-2" id="onboardingProviderHint">GPTunnel: <a href="${gptRef}" target="_blank" rel="noopener">регистрация</a>, API-ключ — вкладка API в кабинете (<a href="${gptDocs}" target="_blank" rel="noopener">docs.gptunnel.ru</a>).</p>
                     <input type="url" class="form-control form-control-sm mb-2" id="onboardingCustomBase" placeholder="https://…/v1" hidden>
                     <div class="kb-onboarding-actions">
                         <button type="button" class="btn btn-outline-secondary btn-sm" data-onboarding="back">Назад</button>
@@ -6540,7 +6542,7 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
                 </div>
                 <div class="kb-onboarding-panel ${onboardingState.step === 3 ? 'active' : ''}" data-step="3">
                     <p class="mb-2" id="onboardingKeyLead">Введите API-ключ провайдера.</p>
-                    <p class="small mb-2" id="onboardingReferral" hidden>Нет аккаунта? <a href="${gptRef}" target="_blank" rel="noopener">Регистрация в GPTunnel</a></p>
+                    <p class="small mb-2" id="onboardingReferral" hidden>Нет аккаунта? <a href="${gptRef}" target="_blank" rel="noopener">Регистрация в GPTunnel</a>. Ключ — во вкладке API кабинета, см. <a href="${gptDocs}" target="_blank" rel="noopener">инструкцию</a>.</p>
                     <input type="password" class="form-control form-control-sm mb-2" id="onboardingApiKey" autocomplete="off" placeholder="API-ключ">
                     <div class="kb-onboarding-actions">
                         <button type="button" class="btn btn-outline-secondary btn-sm" data-onboarding="back">Назад</button>
@@ -6588,6 +6590,8 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
                     }
                     const ref = document.getElementById('onboardingReferral');
                     if (ref) ref.hidden = onboardingState.provider !== 'gptunnel';
+                    const ph = document.getElementById('onboardingProviderHint');
+                    if (ph) ph.hidden = onboardingState.provider !== 'gptunnel';
                 });
                 providerSel.dispatchEvent(new Event('change'));
             }
@@ -6636,9 +6640,9 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
             if (sel) {
                 let preferred = onboardingState.model;
                 if (preferred && models.length && !models.includes(preferred)) {
-                    preferred = models.includes('qwen3.8-max') ? 'qwen3.8-max' : models[0];
+                    preferred = models.includes('qwen3.8-flash') ? 'qwen3.8-flash' : models[0];
                 }
-                if (!preferred && models.length) preferred = models.includes('qwen3.8-max') ? 'qwen3.8-max' : models[0];
+                if (!preferred && models.length) preferred = models.includes('qwen3.8-flash') ? 'qwen3.8-flash' : models[0];
                 sel.innerHTML = models.map((id) => `<option value="${String(id).replace(/"/g, '&quot;')}">${id}</option>`).join('');
                 if (preferred) {
                     onboardingState.model = preferred;
