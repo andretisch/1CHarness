@@ -247,6 +247,9 @@
 		Если СтрНачинаетсяС(Href, "harness://new-dialog") Тогда
 			Возврат "__new_dialog__";
 		КонецЕсли;
+		Если СтрНачинаетсяС(Href, "harness://send") Тогда
+			Возврат "__send__";
+		КонецЕсли;
 	Исключение
 	КонецПопытки;
 	Узел = Неопределено;
@@ -271,6 +274,9 @@
 		Ид = НРег(СокрЛП(ИдУзлаHTML(Узел)));
 		Если Ид = "newchatbtn" Тогда
 			Возврат "__new_dialog__";
+		КонецЕсли;
+		Если Ид = "sendbutton" Тогда
+			Возврат "__send__";
 		КонецЕсли;
 		Если Ид = "onboardingprovider" Тогда
 			Возврат "provider:ollama";
@@ -460,7 +466,13 @@
 	КонецЕсли;
 	Узел = ДокументПоля.getElementById("harness-ui-inject");
 	Если Узел <> Неопределено Тогда
-		Текст = ?(Действие = "__new_dialog__", "new-dialog", Действие);
+		Если Действие = "__new_dialog__" Тогда
+			Текст = "new-dialog";
+		ИначеЕсли Действие = "__send__" Тогда
+			Текст = "send";
+		Иначе
+			Текст = Действие;
+		КонецЕсли;
 		Попытка
 			Узел.value = Текст;
 		Исключение
@@ -473,6 +485,8 @@
 	КонецЕсли;
 	Если Действие = "__new_dialog__" Тогда
 		Скрипт = "try{if(window.__harnessNewDialogClick)window.__harnessNewDialogClick();}catch(e){}";
+	ИначеЕсли Действие = "__send__" Тогда
+		Скрипт = "try{if(window.__harnessTrySendChat)window.__harnessTrySendChat();else if(window.__harnessSendFromComposer)window.__harnessSendFromComposer();}catch(e){}";
 	Иначе
 		ДействиеJson = СтрЗаменить(Действие, "\", "\\");
 		ДействиеJson = СтрЗаменить(ДействиеJson, "'", "\'");

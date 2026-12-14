@@ -74,17 +74,66 @@ function wireStepEnter(step){
     if(el)el.onkeydown=function(ev){if(ev.key==="Enter"){onOnboardingClick("finish");return false;}};
   }
 }
+function appendUserBubbleEs5(text){
+  var chat=document.getElementById("chatContainer");if(!chat)return;
+  var empty=chat.querySelector(".kb-empty-state");if(empty&&empty.parentNode)empty.parentNode.removeChild(empty);
+  var div=document.createElement("div");
+  div.className="kb-msg kb-msg--user";
+  div.innerHTML='<div class="kb-msg-label">Вы</div><div class="kb-msg-body"></div>';
+  var body=div.querySelector(".kb-msg-body");
+  if(body)body.textContent=text;
+  chat.appendChild(div);
+  try{chat.scrollTop=chat.scrollHeight;}catch(e){}
+}
+var sendEs5Lock=false;
+function trySendChat(){
+  if(sendEs5Lock)return;
+  if(window.__HARNESS_NEEDS_FIRST_RUN===true)return;
+  if(typeof window.__harnessSendFromComposer==="function"){
+    try{window.__harnessSendFromComposer();return;}catch(e){}
+  }
+  var inp=document.getElementById("chatInput");if(!inp||inp.disabled)return;
+  var v=String(inp.value||"").replace(/^\s+|\s+$/g,"");
+  if(!v)return;
+  if(v==="/new"||v==="/dialog"){inp.value="";onNewDialogClick();return;}
+  sendEs5Lock=true;setTimeout(function(){sendEs5Lock=false;},400);
+  inp.value="";
+  try{inp.style.height="auto";}catch(e){}
+  appendUserBubbleEs5(v);
+  var btn=document.getElementById("sendButton");if(btn)btn.disabled=true;
+}
+function hookSendButton(){
+  var btn=document.getElementById("sendButton");
+  if(!btn||btn.__harnessSendHook)return;
+  btn.__harnessSendHook=true;
+  var go=function(){trySendChat();return false;};
+  btn.onclick=go;
+  btn.onmousedown=go;
+}
 function hookChatCmd(){
   var inp=document.getElementById("chatInput");
   if(!inp||inp.__harnessCmdHook)return;
   inp.__harnessCmdHook=true;
-  inp.onkeydown=function(ev){
-    if(ev.key!=="Enter")return;
+  var onKey=function(ev){
+    ev=ev||window.event;
+    var key=ev.key||"";
+    var code=ev.keyCode||ev.which||0;
+    var isEnter=(key==="Enter"||code===13);
+    if(!isEnter)return;
+    if(ev.shiftKey)return;
+    if(ev.preventDefault)ev.preventDefault();
+    if(ev.stopPropagation)ev.stopPropagation();
     var v=String(inp.value||"").replace(/^\s+|\s+$/g,"");
-    if(window.__HARNESS_NEEDS_FIRST_RUN===true)return;
+    if(window.__HARNESS_NEEDS_FIRST_RUN===true)return false;
     if(v==="/new"||v==="/dialog"){inp.value="";onNewDialogClick();return false;}
+    if(v)trySendChat();
+    return false;
   };
+  if(inp.addEventListener)inp.addEventListener("keydown",onKey,true);
+  inp.onkeydown=onKey;
+  hookSendButton();
 }
+window.__harnessTrySendChat=trySendChat;
 function renderOnboardingEs5(step){
   onbStep=step;var wrap=document.getElementById("onboardingWizard");
   if(!wrap){paintOnboardingFallback();wrap=document.getElementById("onboardingWizard");}
@@ -195,11 +244,6 @@ function bootFirstRun(){
   var done=function(){
     hookOnboarding();hookNewDialog();hookKeyboard();
     if(window.__HARNESS_NEEDS_FIRST_RUN!==true){addSessionToSidebar("Новый диалог",true);hookChatCmd();return;}
-    var inp=document.getElementById("chatInput");
-    if(inp){
-      inp.disabled=false;
-      inp.placeholder="Добавьте сообщение…";
-    }
     hookChatCmd();
     paintOnboardingFallback();
   };
@@ -241,6 +285,7 @@ function pollUiInject(){
   }
   if(ONB_UI_ACTIONS[v]){onOnboardingClick(v);return;}
   if(v==="new-dialog"){onNewDialogClick();return;}
+  if(v==="send"){trySendChat();return;}
 }
 setInterval(pollUiInject,200);
 })();</script>

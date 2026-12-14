@@ -2765,7 +2765,9 @@ code.hljs {
                                     <div class="compose-shell">
                                         <label for="fileInput" class="compose-icon-btn mb-0" title="Прикрепить файлы" aria-label="Прикрепить файлы">+</label>
                                         <textarea class="compose-input" id="chatInput" placeholder="Добавьте сообщение…" rows="1"></textarea>
-                                        <button type="button" class="compose-send" id="sendButton" title="Отправить" aria-label="Отправить">
+                                        <button type="button" class="compose-send" id="sendButton" title="Отправить" aria-label="Отправить"
+                                            onclick="if(window.__harnessSendFromComposer){window.__harnessSendFromComposer();}else if(window.__harnessTrySendChat){window.__harnessTrySendChat();}return false;"
+                                            onmousedown="if(window.__harnessSendFromComposer){window.__harnessSendFromComposer();}else if(window.__harnessTrySendChat){window.__harnessTrySendChat();}return false;">
                                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
                                         </button>
                                     </div>
@@ -6989,6 +6991,7 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
                 sendActivateLock = true;
                 setTimeout(() => { sendActivateLock = false; }, 400);
                 if (currentAbortController) handleStopGeneration();
+                else if (typeof window.__harnessSendFromComposer === 'function') window.__harnessSendFromComposer();
                 else handleSendPrompt();
             };
             elements.sendButton.addEventListener('mousedown', activateSend);
@@ -7082,14 +7085,24 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
                 updateContextMeter();
             });
             elements.chatInput.addEventListener('keydown', (event) => {
-                const enter = event.key === 'Enter' || event.keyCode === 13;
+                const enter = event.key === 'Enter' || event.keyCode === 13 || event.which === 13;
                 if (!enter || event.isComposing) return;
                 if (event.shiftKey) return;
                 event.preventDefault();
-                if (!elements.sendButton.disabled && !currentAbortController) {
-                    handleSendPrompt();
-                }
-            });
+                if (typeof event.stopPropagation === 'function') event.stopPropagation();
+                if (onboardingActive || currentAbortController) return;
+                const hasPayload = (elements.chatInput.value || '').trim().length > 0 || stagedFiles.length > 0;
+                if (hasPayload) handleSendPrompt();
+            }, true);
+            let composerSendLock = false;
+            window.__harnessSendFromComposer = function harnessSendFromComposer() {
+                if (composerSendLock || onboardingActive || currentAbortController) return;
+                const hasPayload = (elements.chatInput.value || '').trim().length > 0 || stagedFiles.length > 0;
+                if (!hasPayload) return;
+                composerSendLock = true;
+                setTimeout(() => { composerSendLock = false; }, 400);
+                handleSendPrompt();
+            };
             elements.fileInput.addEventListener('change', handleFileSelection);
             elements.stagedFilesArea.addEventListener('click', handleRemoveStagedFile);
             elements.chatContainer.addEventListener('click', function(event) {
@@ -7330,14 +7343,19 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
             } catch (error) {
                 if (error.name === 'AbortError') {
                     showStatus('Запрос остановлен.', 'info');
-                    if (chatHistory[chatHistory.length - 1].content.length < 15) chatHistory.pop();
+                    if (chatHistory[chatHistory.length - 1]?.content?.length < 15) chatHistory.pop();
                     chatHistory.pop();
                 } else {
                     showStatus(`Ошибка: ${error.message}`, 'danger');
-                    chatHistory.pop();
-                    chatHistory.pop();
-                    elements.chatInput.value = promptText;
-                    autoResizeTextarea(elements.chatInput);
+                    if (chatHistory.length && chatHistory[chatHistory.length - 1] === modelMessage) {
+                        modelMessage.content = `Ошибка: ${error.message || 'ответ 1С не получен'}`;
+                    } else {
+                        chatHistory.pop();
+                        chatHistory.pop();
+                        elements.chatInput.value = promptText;
+                        autoResizeTextarea(elements.chatInput);
+                    }
+                    persistCurrentSession();
                 }
                 renderChatHistory();
             } finally {
@@ -7406,14 +7424,20 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
             } catch (error) {
                 if (error.name === 'AbortError') {
                     showStatus('Запрос остановлен.', 'info');
-                    if (chatHistory[chatHistory.length - 1].content.length < 15) chatHistory.pop();
+                    if (chatHistory[chatHistory.length - 1]?.content?.length < 15) chatHistory.pop();
                     chatHistory.pop();
                 } else {
                     showStatus(`Ошибка: ${error.message}`, 'danger');
-                    chatHistory.pop();
-                    chatHistory.pop();
-                    elements.chatInput.value = promptText;
-                    autoResizeTextarea(elements.chatInput);
+                    // Сообщение пользователя остаётся в диалоге; в пузыре модели — текст ошибки.
+                    if (chatHistory.length && chatHistory[chatHistory.length - 1] === modelMessage) {
+                        modelMessage.content = `Ошибка: ${error.message || 'запрос к модели не выполнен'}`;
+                    } else {
+                        chatHistory.pop();
+                        chatHistory.pop();
+                        elements.chatInput.value = promptText;
+                        autoResizeTextarea(elements.chatInput);
+                    }
+                    persistCurrentSession();
                 }
                 renderChatHistory();
             } finally {
