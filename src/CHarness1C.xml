@@ -25,7 +25,11 @@
 		</Properties>
 		<ChildObjects>
 			<Form>Form</Form>
-			<Template>Страница</Template>
+			<Template>СтраницаКаркас</Template>
+			<Template>СтраницаСтили</Template>
+			<Template>СтраницаРазметка</Template>
+			<Template>СтраницаДанные</Template>
+			<Template>СтраницаСкрипт</Template>
 			<Template>МостКлейка</Template>
 		</ChildObjects>
 	</ExternalDataProcessor>

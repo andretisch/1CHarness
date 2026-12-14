@@ -26,4 +26,4 @@
 - LLM — прямой XHR, настройки в `workspace/config.json` через мост 1С.
 - Сессии — `workspace/sessions/*.json`, агенты — `workspace/agents/*.md`.
 - В dev платформу имитирует `web/js/stub-1c-platform.js`; без отдельного Python HTTP-моста для чата.
-- UI-монолит (`index.html` / макет «Страница») собирается из `src/CHarness1C/Templates/СтраницаЧасти/` через `bash scripts/assemble-page.sh` (UTF-8 без BOM). `МостКлейка` — отдельный рантайм-слой, не часть статической склейки.
+- UI страницы — TextDocument-макеты (`СтраницаКаркас` / `Стили` / `Разметка` / `Данные` / `Скрипт`); склейка в 1С: `ТекстСтраницыЧата()` через `СтрСоединить` + `ПолучитьМакет`. `МостКлейка` — тонкий рантайм-слой после `<head>`. Не считать bash/shell продуктовой сборкой страницы (на Windows bash нет). EPF — Designer (`build-epf.sh`); v8unpack multi-maket ненадёжен.
