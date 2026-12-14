@@ -40,14 +40,44 @@ def main() -> None:
     if not m:
         raise SystemExit("FAIL: СтраницаДанные missing window.__HARNESS_DISK seed")
     disk = json.loads(m.group(1))
-    if "config.json" not in disk:
-        raise SystemExit("FAIL: __HARNESS_DISK missing config.json seed")
+    required_seed = (
+        "config.json",
+        "manifest.json",
+        "agents/default.md",
+        "agents/data-explorer.md",
+        "skills/query.md",
+        "skills/config-map.md",
+        "data/sample.txt",
+        "sessions/.gitkeep",
+    )
+    for key in required_seed:
+        if key not in disk:
+            raise SystemExit(f"FAIL: __HARNESS_DISK missing seed path {key!r}")
     seed_cfg = json.loads(disk["config.json"])
     seed_key = str((seed_cfg.get("connection") or {}).get("apiKey") or "").strip()
     if seed_key and not re.fullmatch(r"(YOUR_API_KEY|<.*>|xxx+|…+|\*+)", seed_key, re.I):
         raise SystemExit(
             "FAIL: __HARNESS_DISK config.json must keep apiKey empty (seed only)"
         )
+    manifest = json.loads(disk["manifest.json"])
+    if not isinstance(manifest, list) or set(required_seed) - set(manifest):
+        raise SystemExit("FAIL: __HARNESS_DISK manifest.json must list all seed paths")
+
+    script_maket = (
+        templates / "СтраницаСкрипт" / "Ext" / "Template.txt"
+    ).read_text(encoding="utf-8")
+    for needle in (
+        "async function materializeEmbeddedDiskIfNeeded",
+        'invoke1cTool("fs_write"',
+        "await materializeEmbeddedDiskIfNeeded()",
+    ):
+        if needle not in script_maket:
+            raise SystemExit(f"FAIL: СтраницаСкрипт missing materialize hook {needle!r}")
+    glue_maket = (templates / "МостКлейка" / "Ext" / "Template.txt").read_text(
+        encoding="utf-8"
+    )
+    if "function materializeDiskEs5" not in glue_maket:
+        raise SystemExit("FAIL: МостКлейка missing materializeDiskEs5 fallback")
 
     # Optional local runtime workspace (gitignored): refuse accidental secrets in tree.
     local_cfg = ROOT / "workspace" / "config.json"
@@ -95,7 +125,7 @@ def main() -> None:
 
     print(
         "OK: TextDocument makets, BSL СтрСоединить glue, "
-        "index (browser-only), EPF disk seed (no tracked workspace/)"
+        "index (browser-only), __HARNESS_DISK seed + client materialize hooks"
     )
 
 

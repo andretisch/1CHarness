@@ -1852,6 +1852,11 @@ async function applyHarnessInitPacket(data) {
   }
   resetWorkspaceConfigLoad();
   try {
+    // Real 1C: seed lives in __HARNESS_DISK (СтраницаДанные); materialize to disk
+    // before config/agents reads via fs_read → ПрочитатьФайл (AppData).
+    await materializeEmbeddedDiskIfNeeded();
+  } catch (_) { /* мост / пустой workspace — онбординг всё равно покажется */ }
+  try {
     await kickWorkspaceConfigLoad();
   } catch {
     /* мост ещё не обработал fs_read */
@@ -2655,6 +2660,64 @@ function embeddedDisk() {
   return (typeof window !== "undefined" && window.__HARNESS_DISK) || null;
 }
 
+/** Пути seed из manifest.json (или ключи __HARNESS_DISK). */
+function embeddedDiskManifestPaths(disk) {
+  const source = disk || embeddedDisk();
+  if (!source) return [];
+  try {
+    const data = JSON.parse(source["manifest.json"] || "[]");
+    if (Array.isArray(data) && data.length) return data.filter((p) => typeof p === "string" && p);
+  } catch {
+    /* fall through */
+  }
+  return Object.keys(source);
+}
+
+/**
+ * Client-side first-run materialize: copy missing __HARNESS_DISK entries onto
+ * the real workspace via fs_write bridge (AppData / chosen folder).
+ * Does not open AppData from the server; BSL only writes paths the client asks for.
+ * Never overwrites an existing file.
+ */
+async function materializeEmbeddedDiskIfNeeded() {
+  if (typeof isReal1CBridge === "function" && !isReal1CBridge()) {
+    return { skipped: true, reason: "not-1c", written: [], kept: [] };
+  }
+  const disk = embeddedDisk();
+  if (!disk) return { skipped: true, reason: "no-disk", written: [], kept: [] };
+  const paths = embeddedDiskManifestPaths(disk);
+  const written = [];
+  const kept = [];
+  const failed = [];
+  for (const path of paths) {
+    if (!Object.prototype.hasOwnProperty.call(disk, path)) continue;
+    let existing;
+    try {
+      existing = await invoke1cTool("fs_read", { path });
+    } catch (err) {
+      existing = { ok: false, error: err?.message || String(err) };
+    }
+    if (existing?.ok) {
+      kept.push(path);
+      continue;
+    }
+    const content = disk[path] ?? "";
+    let out;
+    try {
+      out = await invoke1cTool("fs_write", { path, content });
+    } catch (err) {
+      out = { ok: false, error: err?.message || String(err) };
+    }
+    if (!out?.ok) {
+      failed.push({ path, error: out?.error || "fs_write failed" });
+      continue;
+    }
+    written.push(path);
+  }
+  if (written.length) manifestCache = null;
+  return { skipped: false, written, kept, failed };
+}
+
 async function loadManifest() {
   if (manifestCache) return manifestCache;
   const disk = embeddedDisk();
@@ -3215,6 +3278,7 @@ const HarnessAgentApi = {
   updateGenerationSettings,
   needsFirstRunSetup,
   completeFirstRunSetup,
+  materializeEmbeddedDiskIfNeeded,
   fetchLlmModels,
   LLM_PROVIDER_PRESETS,
   GPTUNNEL_REFERRAL_URL,
@@ -3788,6 +3852,10 @@ document.dispatchEvent(new CustomEvent('harness-agent-ready'));
                 || onboardingState.workspacePath;
             if (path) {
                 await window.HarnessAgent.invoke1cTool('harness_workspace_set', { path });
+            }
+            // New workspace root may be empty — copy seed from __HARNESS_DISK again.
+            if (typeof window.HarnessAgent?.materializeEmbeddedDiskIfNeeded === 'function') {
+                await window.HarnessAgent.materializeEmbeddedDiskIfNeeded();
             }
             await window.HarnessAgent.completeFirstRunSetup({
                 provider: onboardingState.provider,

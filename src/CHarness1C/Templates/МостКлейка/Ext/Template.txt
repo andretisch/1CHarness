@@ -4,13 +4,27 @@ var onb={workspace:"",provider:"gptunnel",apiKey:"",model:"qwen3.8-flash",models
 function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");}
 function postTool(tool,args){
   try{
-    var id="es5-"+Date.now();
+    var id="es5-"+Date.now()+"-"+Math.random().toString(36).slice(2,6);
     var payload=JSON.stringify({type:"tool.invoke",id:id,tool:tool,arguments:args||{}});
     var out=document.getElementById("harness-1c-outbound");
     var sig=document.getElementById("harness-1c-signal");
     if(out)out.value=payload;
     if(sig)sig.click();
   }catch(e){}
+}
+/** ES5 fallback: fire fs_write for each __HARNESS_DISK seed path (first-run / empty workspace).
+ *  Modern path in СтраницаСкрипт checks missing via fs_read first; here we only run when first-run. */
+function materializeDiskEs5(){
+  var disk=window.__HARNESS_DISK; if(!disk)return;
+  var paths=[], i, p, raw;
+  try{raw=JSON.parse(disk["manifest.json"]||"[]");}catch(e){raw=[];}
+  if(raw&&raw.length){for(i=0;i<raw.length;i++)if(typeof raw[i]==="string")paths.push(raw[i]);}
+  if(!paths.length){for(p in disk)if(Object.prototype.hasOwnProperty.call(disk,p))paths.push(p);}
+  for(i=0;i<paths.length;i++){
+    p=paths[i];
+    if(!Object.prototype.hasOwnProperty.call(disk,p))continue;
+    postTool("fs_write",{path:p,content:disk[p]});
+  }
 }
 function addSessionToSidebar(name,append){
   var list=document.getElementById("sessionsList");if(!list)return;
@@ -210,6 +224,10 @@ window.__harnessNewDialogClick=onNewDialogClick;
 function finishOnboardingEs5(){
   window.__HARNESS_NEEDS_FIRST_RUN=false;
   onbStep=0;
+  if(onb.workspace){
+    postTool("harness_workspace_set",{path:onb.workspace});
+  }
+  materializeDiskEs5();
   var apiBase="https://gptunnel.ru/v1";
   if(onb.provider==="custom")apiBase="";
   var cfg={connection:{provider:onb.provider,apiBase:apiBase,apiStyle:"openai",model:onb.model,apiKey:onb.apiKey,anonymize:true},generation:{temperature:0.4},setup:{complete:true}};
@@ -307,6 +325,8 @@ function bootFirstRun(){
   var done=function(){
     hookOnboarding();hookNewDialog();hookKeyboard();
     if(window.__HARNESS_NEEDS_FIRST_RUN!==true){addSessionToSidebar("Новый диалог",true);hookChatCmd();return;}
+    // Empty AppData workspace: push seed from СтраницаДанные before wizard.
+    materializeDiskEs5();
     hookChatCmd();
     paintOnboardingFallback();
   };
