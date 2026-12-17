@@ -1684,6 +1684,32 @@ function postDomBridge(payload) {
   document.dispatchEvent(new CustomEvent('harness-1c-request', { detail: payload }));
 }
 
+/** Default wait for a single 1C DOM-bridge round-trip (thick client / WebKit). */
+const BRIDGE_TOOL_TIMEOUT_MS = 90000;
+/** Tools that often exceed a short bridge wait on real configs (UNF). */
+const BRIDGE_SLOW_TOOLS = new Set([
+  'inspect_metadata',
+  'run_query',
+  'fs_write',
+  'report_compose',
+  'report_describe',
+  'delegate_task',
+  'explore_data',
+]);
+
+let bridgeInboundPollTimer = null;
+
+function ensureBridgeInboundPoll() {
+  if (bridgeInboundPollTimer != null) return;
+  bridgeInboundPollTimer = setInterval(() => {
+    drainHarnessInboundOnce();
+    if (bridgeWaiters.size === 0) {
+      clearInterval(bridgeInboundPollTimer);
+      bridgeInboundPollTimer = null;
+    }
+  }, 250);
+}
+
 function waitDomBridge(id, timeoutMs) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -1696,26 +1722,48 @@ function waitDomBridge(id, timeoutMs) {
         resolve(data);
       },
     });
+    ensureBridgeInboundPoll();
   });
+}
+
+function sleepMs(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /** @returns {Promise<{ok:boolean, result?: object, error?: string}>} */
 async function invoke1cTool(tool, args, options = {}) {
-  const id = `tool-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const payload = { type: 'tool.invoke', id, tool, arguments: args || {} };
-  const timeoutMs = options.timeoutMs ?? 30000;
+  const timeoutMs = options.timeoutMs
+    ?? (BRIDGE_SLOW_TOOLS.has(tool) ? 120000 : BRIDGE_TOOL_TIMEOUT_MS);
+  const retries = options.retries ?? (BRIDGE_SLOW_TOOLS.has(tool) ? 1 : 0);
+  const soft = options.soft !== false;
+  let lastError = 'Неверный ответ моста';
 
-  const dataPromise = waitDomBridge(id, timeoutMs);
-  postDomBridge(payload);
-  const data = await dataPromise;
-  if (data.type === 'tool.result') {
-    let error = data.error;
-    if (!data.ok && Array.isArray(data.hints) && data.hints.length) {
-      error = `${error}\n${data.hints.join('\n')}`;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const id = `tool-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const payload = { type: 'tool.invoke', id, tool, arguments: args || {} };
+    try {
+      const dataPromise = waitDomBridge(id, timeoutMs);
+      postDomBridge(payload);
+      const data = await dataPromise;
+      if (data.type === 'tool.result') {
+        let error = data.error;
+        if (!data.ok && Array.isArray(data.hints) && data.hints.length) {
+          error = `${error}\n${data.hints.join('\n')}`;
+        }
+        return { ok: !!data.ok, result: data.result, error };
+      }
+      lastError = data.error || 'Неверный ответ моста';
+    } catch (e) {
+      lastError = e?.message || String(e);
+      if (attempt < retries) {
+        await sleepMs(400 * (attempt + 1));
+        continue;
+      }
+      if (!soft) throw e;
+      return { ok: false, error: lastError };
     }
-    return { ok: !!data.ok, result: data.result, error };
   }
-  return { ok: false, error: data.error || 'Неверный ответ моста' };
+  return { ok: false, error: lastError };
 }
 
 /** Для платформы 1С: window.harnessDeliverResponse({ type, id, ok, result }) */
@@ -2393,9 +2441,7 @@ async function executeToolCall(tc) {
   } catch {
     return { ok: false, error: 'Некорректные arguments JSON' };
   }
-  const slowTools = new Set(['report_compose', 'report_describe']);
-  const timeoutMs = slowTools.has(fn.name) ? 120000 : undefined;
-  return invoke1cTool(fn.name, args, timeoutMs ? { timeoutMs } : {});
+  return invoke1cTool(fn.name, args, { soft: true });
 }
 
 function compactRowForTrace(row) {
@@ -2838,6 +2884,8 @@ if (isReal1CBridge()) {
   drainHarnessInboundOnce();
   setTimeout(drainHarnessInboundOnce, 400);
   setTimeout(drainHarnessInboundOnce, 1200);
+  // Keep pulling inbound while any bridge waiter is pending (execScript often unavailable).
+  ensureBridgeInboundPoll();
 }
 
 if (!isReal1CBridge()) {
@@ -2995,23 +3043,41 @@ function pickProbeField(resourceNames) {
 }
 
 async function probeRegisterForMap(fullName) {
-  const meta = await invoke1cTool('inspect_metadata', { name: fullName });
-  if (!meta.ok) return null;
-  const resources = resourceNamesFromInspect(meta.result);
-  const field = pickProbeField(resources);
-  if (!field) {
-    return { fullName, used: false, query: '', inspect: meta.result };
+  try {
+    const meta = await invoke1cTool('inspect_metadata', { name: fullName }, { soft: true, retries: 1 });
+    if (!meta.ok) return null;
+    const resources = resourceNamesFromInspect(meta.result);
+    const field = pickProbeField(resources);
+    if (!field) {
+      return { fullName, used: false, query: '', inspect: meta.result };
+    }
+    const candidates = [
+      `ВЫБРАТЬ ПЕРВЫЕ 1 ${field} ИЗ ${fullName}.Остатки`,
+      `ВЫБРАТЬ ПЕРВЫЕ 1 ${field}Оборот ИЗ ${fullName}.Обороты`,
+      `ВЫБРАТЬ ПЕРВЫЕ 1 ${field}Приход ИЗ ${fullName}.Обороты`,
+    ];
+    for (const query of candidates) {
+      const rq = await invoke1cTool('run_query', { query, limit: 1 }, { soft: true, retries: 1 });
+      if (rq.ok) return { fullName, used: true, query, inspect: meta.result };
+    }
+    return { fullName, used: false, query: candidates[0], inspect: meta.result };
+  } catch (_) {
+    return null;
   }
-  const candidates = [
-    `ВЫБРАТЬ ПЕРВЫЕ 1 ${field} ИЗ ${fullName}.Остатки`,
-    `ВЫБРАТЬ ПЕРВЫЕ 1 ${field}Оборот ИЗ ${fullName}.Обороты`,
-    `ВЫБРАТЬ ПЕРВЫЕ 1 ${field}Приход ИЗ ${fullName}.Обороты`,
-  ];
-  for (const query of candidates) {
-    const rq = await invoke1cTool('run_query', { query, limit: 1 });
-    if (rq.ok) return { fullName, used: true, query, inspect: meta.result };
+}
+
+async function writeMapMarkdownDurable(content) {
+  let last = { ok: false, error: 'fs_write не вызывался' };
+  for (let i = 0; i < 3; i++) {
+    last = await invoke1cTool(
+      'fs_write',
+      { path: CONFIG_MAP_PATH, content },
+      { soft: true, retries: 1, timeoutMs: 120000 },
+    );
+    if (last.ok) return last;
+    await sleepMs(500 * (i + 1));
   }
-  return { fullName, used: false, query: candidates[0], inspect: meta.result };
+  return last;
 }
 
 function formatVerifiedUnfMapMarkdown(sessionResult, probes) {
@@ -3069,8 +3135,9 @@ async function buildUnfVerifiedMap(sessionResult) {
     probes.push(await probeRegisterForMap(cand.name));
   }
   const verified = probes.filter((p) => p && p.used);
+  // Always write — even if every probe failed — so map.md exists after bridge flakes.
   const content = formatVerifiedUnfMapMarkdown(sessionResult, probes.filter(Boolean));
-  const out = await invoke1cTool('fs_write', { path: CONFIG_MAP_PATH, content });
+  const out = await writeMapMarkdownDurable(content);
   return { out, verifiedCount: verified.length, probes };
 }
 
@@ -3113,7 +3180,7 @@ updatedAt: ${today}
 |------|-----|-----|--------|
 | — | — | — | черновик |
 `;
-  return invoke1cTool('fs_write', { path: CONFIG_MAP_PATH, content });
+  return writeMapMarkdownDurable(content);
 }
 
 const MAP_BUILDER_SYSTEM_APPEND = `
@@ -3126,11 +3193,62 @@ const MAP_BUILDER_SYSTEM_APPEND = `
 4. **Обязательно** заверши \`fs_write\` path \`data/map.md\` (полный Markdown). Не заканчивай текстом без записи файла.
 5. Если шагов мало — запиши карту с частью объектов (\`used: no\` для непроверенных), но **файл должен быть записан**.`;
 
+async function persistConfigMapAfterBuild(cfgName, sessionResult, opts = {}) {
+  opts.onToolEvent?.({ phase: 'start', name: 'fs_write', id: 'map-persist' });
+  if (isUnfLikeConfiguration(cfgName)) {
+    const built = await buildUnfVerifiedMap(sessionResult || {});
+    opts.onToolEvent?.({
+      phase: 'end',
+      name: 'fs_write',
+      id: 'map-persist',
+      ok: !!built?.out?.ok,
+      error: built?.out?.error,
+    });
+    return built;
+  }
+  const out = await writeFallbackConfigMap(sessionResult || {});
+  opts.onToolEvent?.({ phase: 'end', name: 'fs_write', id: 'map-persist', ok: !!out?.ok, error: out?.error });
+  return { out };
+}
+
 async function runMapBuilderSubagent(opts = {}) {
-  const skill = await invoke1cTool('fs_read', { path: 'skills/config-map.md' });
-  const session = await invoke1cTool('session_now', {});
+  const skill = await invoke1cTool('fs_read', { path: 'skills/config-map.md' }, { soft: true });
+  const session = await invoke1cTool('session_now', {}, { soft: true, retries: 1 });
   const cfgName = session.ok ? session.result.configurationName : '';
   const cfgSyn = session.ok ? session.result.configurationSynonym : '';
+  const sessionResult = session.ok ? session.result : {};
+
+  // UNF: deterministic probes first — long LLM tool chains hit WebKit bridge flakes.
+  if (isUnfLikeConfiguration(cfgName)) {
+    try {
+      opts.onToolEvent?.({ phase: 'start', name: 'inspect_metadata', id: 'map-unf-verified' });
+      const built = await buildUnfVerifiedMap(sessionResult);
+      opts.onToolEvent?.({
+        phase: 'end',
+        name: 'inspect_metadata',
+        id: 'map-unf-verified',
+        ok: !!built?.out?.ok,
+        error: built?.out?.error,
+      });
+      invalidateConfigMapCache();
+      const check = await ensureConfigMap({ force: true });
+      if (check.status === 'ok') {
+        return {
+          ok: true,
+          result: {
+            summary: `Карта УНФ сохранена (проверено регистров used:yes — ${built.verifiedCount}).`,
+            mapStatus: check.status,
+            mapMessage: check.message,
+            fallbackMap: false,
+            verifiedCount: built.verifiedCount,
+          },
+        };
+      }
+    } catch (e) {
+      opts.onToolEvent?.({ phase: 'end', name: 'inspect_metadata', id: 'map-unf-verified', ok: false, error: String(e?.message || e) });
+    }
+  }
+
   let system = skill.ok ? skill.result.content : 'Построй data/map.md для конфигурации 1С.';
   system += `\n\n## Текущий сеанс\n\nconfigurationName: ${cfgName}\nconfigurationSynonym: ${cfgSyn}\n\nОбязательно сохрани итог через fs_write path \`data/map.md\` (полный Markdown с frontmatter).`;
   system += MAP_BUILDER_SYSTEM_APPEND;
@@ -3171,17 +3289,13 @@ async function runMapBuilderSubagent(opts = {}) {
       check = await ensureConfigMap({ force: true });
     }
     if (check.status !== 'ok') {
-      if (isUnfLikeConfiguration(cfgName)) {
-        await buildUnfVerifiedMap(session.ok ? session.result : {});
-      } else {
-        await writeFallbackConfigMap(session.ok ? session.result : {});
-      }
+      await persistConfigMapAfterBuild(cfgName, sessionResult, opts);
       invalidateConfigMapCache();
       check = await ensureConfigMap({ force: true });
     } else if (isUnfLikeConfiguration(cfgName)) {
       const usedCount = countUsedObjectsInMapBody(check.map?.body || '');
       if (usedCount === 0) {
-        await buildUnfVerifiedMap(session.ok ? session.result : {});
+        await buildUnfVerifiedMap(sessionResult);
         invalidateConfigMapCache();
         check = await ensureConfigMap({ force: true });
       }
@@ -3199,11 +3313,7 @@ async function runMapBuilderSubagent(opts = {}) {
     };
   } catch (e) {
     try {
-      if (isUnfLikeConfiguration(cfgName)) {
-        await buildUnfVerifiedMap(session.ok ? session.result : {});
-      } else {
-        await writeFallbackConfigMap(session.ok ? session.result : {});
-      }
+      await persistConfigMapAfterBuild(cfgName, sessionResult, opts);
       invalidateConfigMapCache();
       const check = await ensureConfigMap({ force: true });
       if (check.status === 'ok') {
