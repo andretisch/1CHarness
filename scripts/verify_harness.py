@@ -119,9 +119,28 @@ def main() -> None:
         'ПолучитьМакет("СтраницаСкрипт")',
         'ПолучитьМакет("МостКлейка")',
         "СтрСоединить(Части",
+        'МаркерКодировки = "<meta charset=""UTF-8"">"',
+        "МаркерКодировки + Клейка",
+        "КодировкаТекста.UTF8, Истина",
     ):
         if needle not in bsl:
             raise SystemExit(f"FAIL: BSL glue missing {needle!r}")
+    if 'СтрЗаменить(Текст, "<head>", "<head>" + Клейка)' in bsl:
+        raise SystemExit("FAIL: glue must not be inserted before charset")
+
+    karkas = (templates / "СтраницаКаркас" / "Ext" / "Template.txt").read_text(
+        encoding="utf-8"
+    )
+    glue = (templates / "МостКлейка" / "Ext" / "Template.txt").read_text(encoding="utf-8")
+    marker = '<meta charset="UTF-8">'
+    if marker not in karkas:
+        raise SystemExit("FAIL: СтраницаКаркас missing charset meta")
+    glued_head = karkas.replace(marker, marker + glue, 1)
+    charset_at = glued_head.lower().find("charset")
+    if charset_at < 0 or charset_at >= 1024:
+        raise SystemExit(
+            f"FAIL: charset must stay in the first 1024 bytes after glue, got {charset_at}"
+        )
 
     print(
         "OK: TextDocument makets, BSL СтрСоединить glue, "
