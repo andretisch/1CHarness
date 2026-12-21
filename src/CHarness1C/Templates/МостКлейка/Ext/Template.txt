@@ -38,6 +38,17 @@ function addSessionToSidebar(name,append){
   b.type="button";b.className="kb-sess-btn";b.textContent=label;
   li.appendChild(b);list.appendChild(li);
 }
+/** Single default sidebar row. bootFirstRun retries done() thrice
+ *  (DOMContentLoaded + 400ms + 1500ms); unguarded append=true made three
+ *  identical «Новый диалог». Modern populateSessions() may replace this later. */
+function ensureDefaultSessionSidebar(){
+  var list=document.getElementById("sessionsList");
+  if(!list||list.querySelector(".kb-sess"))return;
+  if(list.querySelector(".kb-sessions-empty"))return;
+  if(window.__harnessEs5DefaultSession)return;
+  window.__harnessEs5DefaultSession=true;
+  addSessionToSidebar("Новый диалог",false);
+}
 function onbBadges(step){
   var labels=["Папка","Провайдер","API-ключ","Модель","Готово"],h="",n;
   for(n=1;n<=5;n++){
@@ -236,7 +247,7 @@ function finishOnboardingEs5(){
   var inp=document.getElementById("chatInput");
   if(inp){inp.disabled=false;inp.placeholder="Добавьте сообщение…";try{inp.focus();}catch(e){}}
   try{document.title="1СХарнесс";}catch(e){}
-  addSessionToSidebar("Новый диалог",true);
+  ensureDefaultSessionSidebar();
   hookChatCmd();
 }
 function onOnboardingClick(action){
@@ -324,9 +335,17 @@ function hookKeyboard(){
 function bootFirstRun(){
   var done=function(){
     hookOnboarding();hookNewDialog();hookKeyboard();
-    if(window.__HARNESS_NEEDS_FIRST_RUN!==true){addSessionToSidebar("Новый диалог",true);hookChatCmd();return;}
+    if(window.__HARNESS_NEEDS_FIRST_RUN!==true){
+      ensureDefaultSessionSidebar();
+      hookChatCmd();
+      return;
+    }
     // Empty AppData workspace: push seed from СтраницаДанные before wizard.
-    materializeDiskEs5();
+    // Retries must not re-post the whole disk seed.
+    if(!window.__harnessEs5FirstRunSeeded){
+      window.__harnessEs5FirstRunSeeded=true;
+      materializeDiskEs5();
+    }
     hookChatCmd();
     paintOnboardingFallback();
   };

@@ -78,6 +78,16 @@ def main() -> None:
     )
     if "function materializeDiskEs5" not in glue_maket:
         raise SystemExit("FAIL: МостКлейка missing materializeDiskEs5 fallback")
+    if "function ensureDefaultSessionSidebar" not in glue_maket:
+        raise SystemExit(
+            "FAIL: МостКлейка missing ensureDefaultSessionSidebar "
+            "(guards triple «Новый диалог» from bootFirstRun retries)"
+        )
+    if 'addSessionToSidebar("Новый диалог",true)' in glue_maket:
+        raise SystemExit(
+            "FAIL: МостКлейка must not append default «Новый диалог» with append=true "
+            "(bootFirstRun retries would create three entries)"
+        )
 
     # Optional local runtime workspace (gitignored): refuse accidental secrets in tree.
     local_cfg = ROOT / "workspace" / "config.json"
