@@ -12490,35 +12490,106 @@ function postDomBridge(payload) {
 }
 function waitDomBridge(id, timeoutMs) {
   return new Promise((resolve, reject) => {
+    const started = Date.now();
     const timer = setTimeout(() => {
       bridgeWaiters.delete(id);
+      if (poll) clearInterval(poll);
       reject(new Error("\u0422\u0430\u0439\u043C\u0430\u0443\u0442 \u043C\u043E\u0441\u0442\u0430 1\u0421"));
     }, timeoutMs);
+    let poll = null;
+    const finish = (data) => {
+      clearTimeout(timer);
+      if (poll) clearInterval(poll);
+      bridgeWaiters.delete(id);
+      resolve(data);
+    };
     bridgeWaiters.set(id, {
-      resolve: (data) => {
-        clearTimeout(timer);
-        resolve(data);
-      }
+      resolve: finish
     });
+    poll = setInterval(() => {
+      if (Date.now() - started > timeoutMs) return;
+      const packet = takeInboundPacket(id);
+      if (packet) finish(packet);
+    }, 40);
   });
 }
-async function invoke1cTool(tool, args, options = {}) {
-  var _a;
-  const id = `tool-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const payload = { type: "tool.invoke", id, tool, arguments: args || {} };
-  const timeoutMs = (_a = options.timeoutMs) != null ? _a : 3e4;
-  const dataPromise = waitDomBridge(id, timeoutMs);
-  postDomBridge(payload);
-  const data = await dataPromise;
-  if (data.type === "tool.result") {
-    let error = data.error;
-    if (!data.ok && Array.isArray(data.hints) && data.hints.length) {
-      error = `${error}
-${data.hints.join("\n")}`;
-    }
-    return { ok: !!data.ok, result: data.result, error };
+function takeInboundPacket(id) {
+  const el = document.getElementById("harness-1c-inbound");
+  if (!el) return null;
+  const raw = el.value || "";
+  if (!raw) return null;
+  let data = null;
+  try {
+    data = JSON.parse(raw);
+  } catch (_) {
+    return null;
   }
-  return { ok: false, error: data.error || "\u041D\u0435\u0432\u0435\u0440\u043D\u044B\u0439 \u043E\u0442\u0432\u0435\u0442 \u043C\u043E\u0441\u0442\u0430" };
+  if (!data) return null;
+  if (data.type === "harness.init") {
+    el.value = "";
+    if (typeof window.harnessDeliverResponse === "function") {
+      try {
+        window.harnessDeliverResponse(raw);
+      } catch (_) {
+      }
+    }
+    return null;
+  }
+  if (id && data.id !== id) {
+    if (!data.id) el.value = "";
+    return null;
+  }
+  el.value = "";
+  return data;
+}
+let bridgeChain = Promise.resolve();
+function enqueueBridge(task) {
+  const run = bridgeChain.then(task, task);
+  bridgeChain = run.then(function() {
+  }, function() {
+  });
+  return run;
+}
+function waitBridgeIdle() {
+  return new Promise((resolve) => {
+    const tick = () => {
+      if (!window.__harnessBridgeBusy) {
+        resolve();
+        return;
+      }
+      setTimeout(tick, 30);
+    };
+    tick();
+  });
+}
+async function invoke1cToolNow(tool, args, options) {
+  var _a;
+  await waitBridgeIdle();
+  window.__harnessBridgeBusy = true;
+  try {
+    const id = `tool-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const payload = { type: "tool.invoke", id, tool, arguments: args || {} };
+    const timeoutMs = (_a = options.timeoutMs) != null ? _a : 3e4;
+    const dataPromise = waitDomBridge(id, timeoutMs);
+    postDomBridge(payload);
+    const data = await dataPromise;
+    if (data.type === "tool.result") {
+      let error = data.error;
+      if (!data.ok && Array.isArray(data.hints) && data.hints.length) {
+        error = `${error}
+${data.hints.join("\n")}`;
+      }
+      return { ok: !!data.ok, result: data.result, error };
+    }
+    return { ok: false, error: data.error || "\u041D\u0435\u0432\u0435\u0440\u043D\u044B\u0439 \u043E\u0442\u0432\u0435\u0442 \u043C\u043E\u0441\u0442\u0430" };
+  } finally {
+    window.__harnessBridgeBusy = false;
+  }
+}
+async function invoke1cTool(tool, args, options = {}) {
+  return enqueueBridge(function() {
+    return invoke1cToolNow(tool, args, options || {});
+  });
 }
 function drainHarnessInboundOnce() {
   const el = document.getElementById("harness-1c-inbound");
@@ -13411,6 +13482,22 @@ async function materializeEmbeddedDiskIfNeeded() {
     if (existing == null ? void 0 : existing.ok) {
       kept.push(path);
       continue;
+    }
+    const readError = String((existing && existing.error) || "");
+    if (readError.indexOf("\u0422\u0430\u0439\u043C\u0430\u0443\u0442") >= 0) {
+      try {
+        existing = await invoke1cTool("fs_read", { path });
+      } catch (err) {
+        existing = { ok: false, error: (err == null ? void 0 : err.message) || String(err) };
+      }
+      if (existing == null ? void 0 : existing.ok) {
+        kept.push(path);
+        continue;
+      }
+      if (String((existing && existing.error) || "").indexOf("\u0422\u0430\u0439\u043C\u0430\u0443\u0442") >= 0) {
+        failed.push({ path, error: (existing && existing.error) || "fs_read timeout" });
+        continue;
+      }
     }
     const content = (_a = disk[path]) != null ? _a : "";
     let out;

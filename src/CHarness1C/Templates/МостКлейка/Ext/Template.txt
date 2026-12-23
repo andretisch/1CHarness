@@ -15,29 +15,77 @@
 var onbStep=1;
 var onb={workspace:"",provider:"gptunnel",apiKey:"",model:"qwen3.8-flash",models:[]};
 function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");}
-function postTool(tool,args){
+var es5BridgeQueue=[];
+var es5BridgeBusy=false;
+function postTool(tool,args,done){
+  es5BridgeQueue.push({tool:tool,args:args||{},done:done||null});
+  pumpEs5Bridge();
+}
+function takeEs5Result(id){
+  var got=window.__harnessEs5Result;
+  if(got&&got.id===id){window.__harnessEs5Result=null;return got;}
+  var el=document.getElementById("harness-1c-inbound");
+  if(!el||!el.value)return null;
+  var pkt=null;
+  try{pkt=JSON.parse(el.value);}catch(e){return null;}
+  if(pkt&&pkt.id===id){
+    el.value="";
+    window.__harnessEs5Result=null;
+    return pkt;
+  }
+  if(pkt&&!pkt.id){el.value="";}
+  return null;
+}
+function pumpEs5Bridge(){
+  if(es5BridgeBusy)return;
+  if(window.__harnessBridgeBusy){setTimeout(pumpEs5Bridge,40);return;}
+  if(!es5BridgeQueue.length)return;
+  var job=es5BridgeQueue.shift();
+  var id="es5-"+Date.now()+"-"+Math.random().toString(36).slice(2,6);
+  var payload=JSON.stringify({type:"tool.invoke",id:id,tool:job.tool,arguments:job.args||{}});
+  var out=document.getElementById("harness-1c-outbound");
+  var sig=document.getElementById("harness-1c-signal");
+  es5BridgeBusy=true;
+  window.__harnessBridgeBusy=true;
+  window.__harnessEs5Result=null;
   try{
-    var id="es5-"+Date.now()+"-"+Math.random().toString(36).slice(2,6);
-    var payload=JSON.stringify({type:"tool.invoke",id:id,tool:tool,arguments:args||{}});
-    var out=document.getElementById("harness-1c-outbound");
-    var sig=document.getElementById("harness-1c-signal");
     if(out)out.value=payload;
     if(sig)sig.click();
   }catch(e){}
+  var started=(new Date()).getTime();
+  var finish=function(res){
+    es5BridgeBusy=false;
+    window.__harnessBridgeBusy=false;
+    if(job.done){try{job.done(res);}catch(e){}}
+    pumpEs5Bridge();
+  };
+  var wait=function(){
+    var res=takeEs5Result(id);
+    if(res){finish(res);return;}
+    if(((new Date()).getTime()-started)>8000){finish(null);return;}
+    setTimeout(wait,40);
+  };
+  setTimeout(wait,40);
 }
-/** ES5 fallback: fire fs_write for each __HARNESS_DISK seed path (first-run / empty workspace).
- *  Modern path in СтраницаСкрипт checks missing via fs_read first; here we only run when first-run. */
+/** ES5 fallback: write a seed path only when fs_read says it is missing.
+ *  Blind fs_write on every first-run open would reset config.json and drop saved settings. */
 function materializeDiskEs5(){
   var disk=window.__HARNESS_DISK; if(!disk)return;
   var paths=[], i, p, raw;
   try{raw=JSON.parse(disk["manifest.json"]||"[]");}catch(e){raw=[];}
   if(raw&&raw.length){for(i=0;i<raw.length;i++)if(typeof raw[i]==="string")paths.push(raw[i]);}
   if(!paths.length){for(p in disk)if(Object.prototype.hasOwnProperty.call(disk,p))paths.push(p);}
-  for(i=0;i<paths.length;i++){
-    p=paths[i];
-    if(!Object.prototype.hasOwnProperty.call(disk,p))continue;
-    postTool("fs_write",{path:p,content:disk[p]});
-  }
+  var next=function(idx){
+    if(idx>=paths.length)return;
+    var path=paths[idx];
+    if(!Object.prototype.hasOwnProperty.call(disk,path)){next(idx+1);return;}
+    postTool("fs_read",{path:path},function(res){
+      if(res&&res.ok){next(idx+1);return;}
+      if(!res){next(idx+1);return;}
+      postTool("fs_write",{path:path,content:disk[path]},function(){next(idx+1);});
+    });
+  };
+  next(0);
 }
 function addSessionToSidebar(name,append){
   var list=document.getElementById("sessionsList");if(!list)return;
@@ -416,9 +464,67 @@ function hookHeaderMenuEs5(){
     });
   }
 }
+function settingsFieldValue(id){
+  var el=document.getElementById(id);
+  if(!el)return "";
+  return String(el.value||"").replace(/^\s+|\s+$/g,"");
+}
+function saveSettingsEs5(){
+  if(window.__harnessSettingsSavePending)return;
+  window.__harnessSettingsSavePending=true;
+  setTimeout(function(){
+    window.__harnessSettingsSavePending=false;
+    postTool("fs_read",{path:"config.json"},function(res){
+      var cfg={connection:{},generation:{temperature:0.4},setup:{complete:true}};
+      try{
+        var raw=res&&res.ok&&res.result?String(res.result.content||""):"";
+        if(raw.charCodeAt(0)===65279)raw=raw.slice(1);
+        if(raw)cfg=JSON.parse(raw);
+      }catch(e){}
+      if(!cfg.connection)cfg.connection={};
+      var provider=settingsFieldValue("llmProviderPreset")||cfg.connection.provider||"gptunnel";
+      var base=settingsFieldValue("openAiBaseUrl")||cfg.connection.apiBase||"https://gptunnel.ru/v1";
+      var model=settingsFieldValue("openAiModelSelect")||settingsFieldValue("openAiModel")||cfg.connection.model||"qwen3.8-flash";
+      var style=settingsFieldValue("llmApiStyle")||cfg.connection.apiStyle||"openai";
+      var key=settingsFieldValue("llmApiKey");
+      var box=document.getElementById("anonymizeBeforeLlm");
+      cfg.connection.provider=provider;
+      cfg.connection.apiBase=base;
+      cfg.connection.apiStyle=style;
+      cfg.connection.model=model;
+      if(key&&key.indexOf("•")<0&&key.indexOf("*")<0)cfg.connection.apiKey=key;
+      if(box)cfg.connection.anonymize=!!box.checked;
+      if(!cfg.setup)cfg.setup={};
+      postTool("fs_write",{path:"config.json",content:JSON.stringify(cfg,null,2)});
+    });
+  },0);
+}
+function hookSettingsEs5(){
+  if(window.__harnessSettingsEs5)return;
+  var box=document.getElementById("anonymizeBeforeLlm");
+  if(!box)return;
+  window.__harnessSettingsEs5=true;
+  var ids=["anonymizeBeforeLlm","llmProviderPreset","openAiBaseUrl","openAiModel","openAiModelSelect","llmApiStyle","llmApiKey"];
+  var i, el;
+  for(i=0;i<ids.length;i++){
+    el=document.getElementById(ids[i]);
+    if(!el)continue;
+    el.addEventListener("change",saveSettingsEs5);
+    if(ids[i]==="anonymizeBeforeLlm")el.addEventListener("click",saveSettingsEs5);
+  }
+  var modal=document.getElementById("settingsModal");
+  if(modal){
+    var buttons=modal.getElementsByTagName("button");
+    for(i=0;i<buttons.length;i++){
+      if(String(buttons[i].className||"").indexOf("btn-primary")>=0){
+        buttons[i].addEventListener("click",saveSettingsEs5);
+      }
+    }
+  }
+}
 function bootFirstRun(){
   var done=function(){
-    hookOnboarding();hookNewDialog();hookKeyboard();hookHeaderMenuEs5();
+    hookOnboarding();hookNewDialog();hookKeyboard();hookHeaderMenuEs5();hookSettingsEs5();
     if(window.__HARNESS_NEEDS_FIRST_RUN!==true){
       ensureDefaultSessionSidebar();
       hookChatCmd();
@@ -426,7 +532,7 @@ function bootFirstRun(){
     }
     // Empty AppData workspace: push seed from СтраницаДанные before wizard.
     // Retries must not re-post the whole disk seed.
-    if(!window.__harnessEs5FirstRunSeeded){
+    if(!window.__harnessEs5FirstRunSeeded&&!window.__harnessBootOk){
       window.__harnessEs5FirstRunSeeded=true;
       materializeDiskEs5();
     }
@@ -440,7 +546,11 @@ bootFirstRun();
 function pullInbound(){
   var el=document.getElementById("harness-1c-inbound");if(!el)return;
   var raw=el.value||"";if(!raw)return;el.value="";
-  try{var pkt=JSON.parse(raw);if(pkt&&pkt.type==="harness.init"&&typeof pkt.needsFirstRun==="boolean"){window.__HARNESS_NEEDS_FIRST_RUN=pkt.needsFirstRun;}}catch(e){}
+  try{
+    var pkt=JSON.parse(raw);
+    if(pkt&&pkt.type==="harness.init"&&typeof pkt.needsFirstRun==="boolean"){window.__HARNESS_NEEDS_FIRST_RUN=pkt.needsFirstRun;}
+    if(pkt&&pkt.id&&String(pkt.id).indexOf("es5-")===0){window.__harnessEs5Result=pkt;return;}
+  }catch(e){}
   if(window.harnessDeliverResponse){try{window.harnessDeliverResponse(raw);}catch(e){}}
 }
 setInterval(pullInbound,300);
