@@ -88,6 +88,21 @@ def main() -> None:
             "FAIL: МостКлейка must not append default «Новый диалог» with append=true "
             "(bootFirstRun retries would create three entries)"
         )
+    if "function hookHeaderMenuEs5" not in glue_maket:
+        raise SystemExit(
+            "FAIL: МостКлейка missing hookHeaderMenuEs5 "
+            "(1C Windows WebKit cannot run the modern header menu script)"
+        )
+    if "Array.prototype.at" not in glue_maket:
+        raise SystemExit("FAIL: МостКлейка missing Array.prototype.at polyfill for WebKit 605")
+    script_text = (
+        templates / "СтраницаСкрипт" / "Ext" / "Template.txt"
+    ).read_text(encoding="utf-8")
+    if "?." in script_text:
+        raise SystemExit(
+            "FAIL: СтраницаСкрипт still contains optional chaining; "
+            "1C Windows WebKit 605 raises SyntaxError and drops the page script"
+        )
 
     # Optional local runtime workspace (gitignored): refuse accidental secrets in tree.
     local_cfg = ROOT / "workspace" / "config.json"
