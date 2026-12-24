@@ -1,4 +1,17 @@
 <script>window.__1CHarnessBackend=true;{{HARNESS_WORKSPACE_VARS}}(function(){
+/* 1C Windows HTML field is WebKit 605: no Array/String.prototype.at. */
+(function(){
+  function atPoly(n){
+    var len=this.length>>>0;
+    n=Number(n)||0;
+    n=n<0?Math.ceil(n):Math.floor(n);
+    if(n<0)n+=len;
+    if(n<0||n>=len)return undefined;
+    return this[n];
+  }
+  try{if(!Array.prototype.at)Array.prototype.at=atPoly;}catch(e){}
+  try{if(!String.prototype.at)String.prototype.at=atPoly;}catch(e){}
+})();
 var onbStep=1;
 var onb={workspace:"",provider:"gptunnel",apiKey:"",model:"qwen3.8-flash",models:[]};
 function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");}
@@ -37,6 +50,17 @@ function addSessionToSidebar(name,append){
   var b=document.createElement("button");
   b.type="button";b.className="kb-sess-btn";b.textContent=label;
   li.appendChild(b);list.appendChild(li);
+}
+/** Single default sidebar row. bootFirstRun retries done() thrice
+ *  (DOMContentLoaded + 400ms + 1500ms); unguarded append=true made three
+ *  identical «Новый диалог». Modern populateSessions() may replace this later. */
+function ensureDefaultSessionSidebar(){
+  var list=document.getElementById("sessionsList");
+  if(!list||list.querySelector(".kb-sess"))return;
+  if(list.querySelector(".kb-sessions-empty"))return;
+  if(window.__harnessEs5DefaultSession)return;
+  window.__harnessEs5DefaultSession=true;
+  addSessionToSidebar("Новый диалог",false);
 }
 function onbBadges(step){
   var labels=["Папка","Провайдер","API-ключ","Модель","Готово"],h="",n;
@@ -236,7 +260,7 @@ function finishOnboardingEs5(){
   var inp=document.getElementById("chatInput");
   if(inp){inp.disabled=false;inp.placeholder="Добавьте сообщение…";try{inp.focus();}catch(e){}}
   try{document.title="1СХарнесс";}catch(e){}
-  addSessionToSidebar("Новый диалог",true);
+  ensureDefaultSessionSidebar();
   hookChatCmd();
 }
 function onOnboardingClick(action){
@@ -321,12 +345,91 @@ function hookKeyboard(){
     }
   },true);
 }
+function modernPageBooted(){return window.__harnessBootOk===true;}
+function closeHeaderMenuEs5(){
+  var menu=document.getElementById("headerMenuDropdown");
+  var btn=document.getElementById("headerMenuBtn");
+  if(menu)menu.hidden=true;
+  if(btn)btn.setAttribute("aria-expanded","false");
+}
+function toggleHeaderMenuEs5(ev){
+  if(modernPageBooted())return;
+  if(ev){
+    if(ev.preventDefault)ev.preventDefault();
+    if(ev.stopPropagation)ev.stopPropagation();
+  }
+  var menu=document.getElementById("headerMenuDropdown");
+  var btn=document.getElementById("headerMenuBtn");
+  if(!menu||!btn)return false;
+  var open=!!menu.hidden;
+  menu.hidden=!open;
+  btn.setAttribute("aria-expanded",open?"true":"false");
+  window.__harnessMenuOpenedAt=(new Date()).getTime();
+  return false;
+}
+function openSettingsEs5(ev){
+  if(modernPageBooted())return;
+  if(ev){
+    if(ev.preventDefault)ev.preventDefault();
+    if(ev.stopPropagation)ev.stopPropagation();
+  }
+  closeHeaderMenuEs5();
+  var modal=document.getElementById("settingsModal");
+  if(!modal)return false;
+  if(window.bootstrap&&window.bootstrap.Modal){
+    try{window.bootstrap.Modal.getOrCreateInstance(modal).show();return false;}catch(e){}
+  }
+  modal.style.display="block";
+  modal.classList.add("show");
+  modal.removeAttribute("aria-hidden");
+  modal.setAttribute("aria-modal","true");
+  return false;
+}
+function hookHeaderMenuEs5(){
+  var btn=document.getElementById("headerMenuBtn");
+  var menu=document.getElementById("headerMenuDropdown");
+  if(!btn||!menu||btn.__harnessMenuEs5)return;
+  btn.__harnessMenuEs5=true;
+  btn.onmousedown=toggleHeaderMenuEs5;
+  btn.onclick=function(ev){
+    if(ev){if(ev.preventDefault)ev.preventDefault();if(ev.stopPropagation)ev.stopPropagation();}
+    return false;
+  };
+  var settings=document.getElementById("headerSettingsBtn");
+  if(settings&&!settings.__harnessMenuEs5){
+    settings.__harnessMenuEs5=true;
+    settings.onmousedown=openSettingsEs5;
+    settings.onclick=openSettingsEs5;
+  }
+  if(!window.__harnessMenuDocHook){
+    window.__harnessMenuDocHook=true;
+    document.addEventListener("click",function(ev){
+      if(modernPageBooted())return;
+      var opened=window.__harnessMenuOpenedAt||0;
+      if((new Date()).getTime()-opened<400)return;
+      var t=ev&&ev.target;
+      while(t){
+        if(t.className&&String(t.className).indexOf("kb-menu-wrap")>=0)return;
+        t=t.parentNode;
+      }
+      closeHeaderMenuEs5();
+    });
+  }
+}
 function bootFirstRun(){
   var done=function(){
-    hookOnboarding();hookNewDialog();hookKeyboard();
-    if(window.__HARNESS_NEEDS_FIRST_RUN!==true){addSessionToSidebar("Новый диалог",true);hookChatCmd();return;}
+    hookOnboarding();hookNewDialog();hookKeyboard();hookHeaderMenuEs5();
+    if(window.__HARNESS_NEEDS_FIRST_RUN!==true){
+      ensureDefaultSessionSidebar();
+      hookChatCmd();
+      return;
+    }
     // Empty AppData workspace: push seed from СтраницаДанные before wizard.
-    materializeDiskEs5();
+    // Retries must not re-post the whole disk seed.
+    if(!window.__harnessEs5FirstRunSeeded){
+      window.__harnessEs5FirstRunSeeded=true;
+      materializeDiskEs5();
+    }
     hookChatCmd();
     paintOnboardingFallback();
   };
