@@ -3,6 +3,7 @@
         <input type="hidden" id="harness-1c-cmd" value="" />
         <textarea id="harness-1c-outbound" style="display:none" aria-hidden="true"></textarea>
         <textarea id="harness-1c-inbound" style="display:none" aria-hidden="true"></textarea>
+        <textarea id="harness-1c-ack" style="display:none" aria-hidden="true"></textarea>
         <button type="button" id="harness-1c-signal" tabindex="-1" aria-hidden="true">.</button>
     </div>
     <input type="text" id="harness-ui-inject" autocomplete="off" tabindex="0"
