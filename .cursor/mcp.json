@@ -1,7 +1,0 @@
-{
-  "mcpServers": {
-    "1c-mcp-toolkit": {
-      "url": "http://127.0.0.1:6003/mcp"
-    }
-  }
-}
