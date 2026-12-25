@@ -15,14 +15,83 @@
 var onbStep=1;
 var onb={workspace:"",provider:"gptunnel",apiKey:"",model:"qwen3.8-flash",models:[]};
 function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");}
+window.__harnessOutQ=window.__harnessOutQ||[];
+window.__harnessAckQ=window.__harnessAckQ||[];
+function harnessFlushOutbound(){
+  var out=document.getElementById("harness-1c-outbound");
+  if(!out)return;
+  try{out.value=JSON.stringify(window.__harnessOutQ||[]);}catch(e){}
+}
+if(!window.__harnessOutFlushTimer){
+  window.__harnessOutFlushTimer=setInterval(function(){
+    if(window.__harnessOutQ&&window.__harnessOutQ.length)harnessFlushOutbound();
+  },400);
+}
+function harnessEnqueueBridgePacket(payload){
+  var obj=payload;
+  if(typeof payload==="string"){
+    try{obj=JSON.parse(payload);}catch(e){return;}
+  }
+  if(!obj)return;
+  if(!obj.id)obj.id="pkt-"+Date.now()+"-"+Math.random().toString(36).slice(2,8);
+  if(!window.__harnessOutQ)window.__harnessOutQ=[];
+  window.__harnessOutQ.push(obj);
+  harnessFlushOutbound();
+  var sig=document.getElementById("harness-1c-signal");
+  if(sig){try{sig.click();}catch(e){}}
+}
+function harnessDropBridgePacket(id){
+  if(!id||!window.__harnessOutQ)return;
+  var next=[],i;
+  for(i=0;i<window.__harnessOutQ.length;i++){
+    if(!window.__harnessOutQ[i]||window.__harnessOutQ[i].id!==id)next.push(window.__harnessOutQ[i]);
+  }
+  window.__harnessOutQ=next;
+  harnessFlushOutbound();
+}
+function harnessAckBridgeId(id){
+  if(!id)return;
+  if(!window.__harnessAckQ)window.__harnessAckQ=[];
+  window.__harnessAckQ.push(id);
+  var ack=document.getElementById("harness-1c-ack");
+  if(ack){try{ack.value=JSON.stringify(window.__harnessAckQ);}catch(e){}}
+  harnessDropBridgePacket(id);
+}
+function harnessDeliverInboundRaw(raw){
+  var data, list, i, item;
+  try{data=typeof raw==="string"?JSON.parse(raw):raw;}catch(e){return;}
+  if(!data)return;
+  list=Object.prototype.toString.call(data)==="[object Array]"?data:[data];
+  for(i=0;i<list.length;i++){
+    item=list[i];
+    if(typeof item==="string"){
+      try{item=JSON.parse(item);}catch(e){continue;}
+    }
+    if(!item)continue;
+    if(!window.__harnessSeenIn)window.__harnessSeenIn={};
+    if(item.id&&window.__harnessSeenIn[item.id]){
+      harnessAckBridgeId(item.id);
+      continue;
+    }
+    if(item.id)window.__harnessSeenIn[item.id]=1;
+    if(item.type==="harness.init"&&window.__harnessInitSeen){
+      if(item.id)harnessAckBridgeId(item.id);
+      continue;
+    }
+    if(item.type==="harness.init")window.__harnessInitSeen=1;
+    if(item.type==="harness.init"&&typeof item.needsFirstRun==="boolean"){
+      window.__HARNESS_NEEDS_FIRST_RUN=item.needsFirstRun;
+    }
+    if(window.harnessDeliverResponse){
+      try{window.harnessDeliverResponse(item);}catch(e){}
+    }
+    if(item.id)harnessAckBridgeId(item.id);
+  }
+}
 function postTool(tool,args){
   try{
     var id="es5-"+Date.now()+"-"+Math.random().toString(36).slice(2,6);
-    var payload=JSON.stringify({type:"tool.invoke",id:id,tool:tool,arguments:args||{}});
-    var out=document.getElementById("harness-1c-outbound");
-    var sig=document.getElementById("harness-1c-signal");
-    if(out)out.value=payload;
-    if(sig)sig.click();
+    harnessEnqueueBridgePacket({type:"tool.invoke",id:id,tool:tool,arguments:args||{}});
   }catch(e){}
 }
 /** ES5 fallback: fire fs_write for each __HARNESS_DISK seed path (first-run / empty workspace).
@@ -438,10 +507,10 @@ function bootFirstRun(){
 }
 bootFirstRun();
 function pullInbound(){
+  harnessFlushOutbound();
   var el=document.getElementById("harness-1c-inbound");if(!el)return;
-  var raw=el.value||"";if(!raw)return;el.value="";
-  try{var pkt=JSON.parse(raw);if(pkt&&pkt.type==="harness.init"&&typeof pkt.needsFirstRun==="boolean"){window.__HARNESS_NEEDS_FIRST_RUN=pkt.needsFirstRun;}}catch(e){}
-  if(window.harnessDeliverResponse){try{window.harnessDeliverResponse(raw);}catch(e){}}
+  var raw=el.value||"";if(!raw)return;
+  harnessDeliverInboundRaw(raw);
 }
 setInterval(pullInbound,300);
 var ONB_UI_ACTIONS={ "workspace-default":1,"workspace-next":1,"provider-next":1,"key-next":1,"load-models":1,"back":1,"finish":1 };
