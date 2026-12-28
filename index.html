@@ -2185,6 +2185,52 @@ body {
   color: var(--danger) !important;
 }
 
+/* Session confirmation panel inside the page */
+.kb-session-dialog {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(0, 26, 51, 0.45);
+}
+
+.kb-session-dialog-panel {
+  width: 100%;
+  max-width: 24rem;
+  padding: 1rem 1.1rem;
+  border-radius: 12px;
+  background: var(--surface, #ffffff);
+  color: var(--text, #0d2137);
+  border: 1px solid var(--border-soft, #e4eef8);
+  box-shadow: 0 12px 36px rgba(0, 26, 51, 0.3);
+}
+
+.kb-session-dialog-text {
+  margin-bottom: 0.85rem;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  word-wrap: break-word;
+}
+
+.kb-session-dialog-input {
+  margin-bottom: 0.85rem;
+}
+
+.kb-session-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.kb-session-dialog-actions .btn + .btn {
+  margin-left: 0.5rem;
+}
+
 .kb-sessions-empty {
   font-size: 0.78rem;
   color: var(--muted);
@@ -15595,6 +15641,12 @@ async function completeFirstRunSetup(partial) {
   await writeConfigFile();
   return cache;
 }
+function applyOnboardingConfig(cfg) {
+  cache = mergeConfig(cfg);
+  cache.connection.apiBase = normalizeApiBase(cache.connection.apiBase);
+  configReadyPromise = Promise.resolve(cache);
+  return cache;
+}
 const DEV_PROXY_BASE_RE = /\/dev-llm\/|127\.0\.0\.1:\d+\/dev-llm/i;
 function normalizeApiBase(base) {
   const b = String(base || "").trim();
@@ -15628,7 +15680,7 @@ async function bootstrapLlmApiKeyFromLocalFile() {
   const keyOut = await invoke1cTool("fs_read", { path: LLM_API_KEY_LOCAL_PATH });
   if (!keyOut.ok) return false;
   const key = String((_c = (_b = keyOut.result) == null ? void 0 : _b.content) != null ? _c : "").replace(/^\uFEFF/, "").trim();
-  if (!key) return false;
+  if (!key || !cache) return false;
   cache.connection.apiKey = key;
   return true;
 }
@@ -15654,6 +15706,7 @@ async function loadWorkspaceConfig() {
     keyFromFile = await bootstrapLlmApiKeyFromLocalFile();
   } catch {
   }
+  if (!cache) return cache;
   const devBootstrap = bootstrapFromDevEnv();
   if (out.ok && (devBootstrap || keyFromFile)) {
     try {
@@ -16916,6 +16969,7 @@ const HarnessAgentApi = {
   updateGenerationSettings,
   needsFirstRunSetup,
   completeFirstRunSetup,
+  applyOnboardingConfig,
   materializeEmbeddedDiskIfNeeded,
   fetchLlmModels,
   LLM_PROVIDER_PRESETS,
@@ -18022,7 +18076,7 @@ function setupEventListeners() {
       if (!row) return;
       const sessionId = row.dataset.sessionId;
       const action = actionBtn.dataset.sessionAction;
-      if (action === "rename") handleRenameSession(sessionId);
+      if (action === "rename") void handleRenameSession(sessionId);
       else if (action === "delete") void handleDeleteSession(sessionId);
       return;
     }
@@ -18047,7 +18101,7 @@ function setupEventListeners() {
     const openBtn = event.target.closest(".kb-sess-btn");
     if (openBtn) {
       const row = openBtn.closest("[data-session-id]");
-      if (row) handleLoadSession(row.dataset.sessionId);
+      if (row) void handleLoadSession(row.dataset.sessionId);
     }
   });
   document.addEventListener("click", (event) => {
@@ -18771,10 +18825,112 @@ async function startNewSession() {
   const skipMapOffer = ((_b = (_a = window.HarnessAgent) == null ? void 0 : _a.needsFirstRunSetup) == null ? void 0 : _b.call(_a)) === true;
   if (!skipMapOffer) await offerMapBuildIfNeeded();
 }
-function handleLoadSession(sessionId) {
+// In-page dialog. Native confirm/prompt/alert can end up behind the 1C form in the embedded WebKit.
+var closeSessionDialog = null;
+function showSessionDialog(opts) {
+  if (closeSessionDialog) closeSessionDialog(null);
+  var menus = elements.sessionsList.querySelectorAll(".kb-sess-dropdown");
+  for (var i = 0; i < menus.length; i++) menus[i].hidden = true;
+  var menuButtons = elements.sessionsList.querySelectorAll(".kb-sess-menu-btn");
+  for (var j = 0; j < menuButtons.length; j++) menuButtons[j].setAttribute("aria-expanded", "false");
+  openSessionMenuId = null;
+  return new Promise(function(resolve) {
+    var overlay = document.createElement("div");
+    overlay.className = "kb-session-dialog";
+    overlay.id = "sessionDialog";
+    var panel = document.createElement("div");
+    panel.className = "kb-session-dialog-panel";
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-modal", "true");
+    var text = document.createElement("div");
+    text.className = "kb-session-dialog-text";
+    text.id = "sessionDialogText";
+    text.textContent = opts.message;
+    panel.setAttribute("aria-labelledby", "sessionDialogText");
+    panel.appendChild(text);
+    var input = null;
+    if (opts.input !== undefined) {
+      input = document.createElement("input");
+      input.type = "text";
+      input.className = "form-control form-control-sm kb-session-dialog-input";
+      input.id = "sessionDialogInput";
+      input.value = opts.input;
+      input.setAttribute("aria-labelledby", "sessionDialogText");
+      panel.appendChild(input);
+    }
+    var actions = document.createElement("div");
+    actions.className = "kb-session-dialog-actions";
+    var cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "btn btn-sm btn-outline-secondary";
+    cancel.id = "sessionDialogCancel";
+    cancel.textContent = "\u041E\u0442\u043C\u0435\u043D\u0430";
+    var ok = document.createElement("button");
+    ok.type = "button";
+    ok.className = "btn btn-sm " + (opts.danger ? "btn-danger" : "btn-primary");
+    ok.id = "sessionDialogOk";
+    ok.textContent = opts.okLabel || "OK";
+    actions.appendChild(cancel);
+    actions.appendChild(ok);
+    panel.appendChild(actions);
+    overlay.appendChild(panel);
+    var previousFocus = document.activeElement;
+    var done = false;
+    function finish(value) {
+      if (done) return;
+      done = true;
+      closeSessionDialog = null;
+      document.removeEventListener("keydown", onKey, true);
+      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      if (previousFocus && previousFocus.focus && document.body.contains(previousFocus)) {
+        try { previousFocus.focus(); } catch (e) {}
+      }
+      resolve(value);
+    }
+    function accept() {
+      finish(input ? input.value : true);
+    }
+    function onKey(ev) {
+      var code = ev.keyCode || ev.which || 0;
+      if (ev.key === "Escape" || code === 27) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        finish(null);
+      } else if (ev.key === "Enter" || code === 13) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (document.activeElement === cancel) finish(null);
+        else accept();
+      }
+    }
+    cancel.onclick = function() { finish(null); };
+    ok.onclick = accept;
+    overlay.onclick = function(ev) {
+      if (ev.target === overlay) finish(null);
+    };
+    document.addEventListener("keydown", onKey, true);
+    closeSessionDialog = finish;
+    document.body.appendChild(overlay);
+    if (input) {
+      input.focus();
+      input.select();
+    } else {
+      ok.focus();
+    }
+  });
+}
+async function handleLoadSession(sessionId) {
   if (sessionId === currentSessionId) return;
   const hasDraft = chatHistory.length > 0;
-  if (hasDraft && !confirm("\u0422\u0435\u043A\u0443\u0449\u0438\u0439 \u0447\u0435\u0440\u043D\u043E\u0432\u0438\u043A \u043D\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D. \u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0434\u0440\u0443\u0433\u043E\u0439 \u0447\u0430\u0442?")) return;
+  if (hasDraft) {
+    const fromId = currentSessionId;
+    const accepted = await showSessionDialog({
+      message: "\u0422\u0435\u043A\u0443\u0449\u0438\u0439 \u0447\u0435\u0440\u043D\u043E\u0432\u0438\u043A \u043D\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D. \u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0434\u0440\u0443\u0433\u043E\u0439 \u0447\u0430\u0442?",
+      okLabel: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C"
+    });
+    if (!accepted || currentSessionId !== fromId) return;
+    persistCurrentSession();
+  }
   try {
     const historyJson = localStorage.getItem(`${SESSION_DATA_PREFIX}${sessionId}`);
     chatHistory = JSON.parse(historyJson) || [];
@@ -18782,41 +18938,66 @@ function handleLoadSession(sessionId) {
     currentSessionId = sessionId;
     renderChatHistory();
     populateSessions();
+    updateComposeContext();
     updateContextMeter();
     showStatus("\u0427\u0430\u0442 \u043E\u0442\u043A\u0440\u044B\u0442.", "info");
   } catch (e) {
     showStatus("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u0447\u0430\u0442.", "danger");
   }
 }
-function handleRenameSession(sessionId) {
-  const sessions = getSessionIndex();
-  const session = sessions.find((s) => s.id === sessionId);
+async function handleRenameSession(sessionId) {
+  const session = getSessionIndex().find((s) => s.id === sessionId);
   if (!session) return;
-  const newName = prompt("\u041D\u0430\u0437\u0432\u0430\u043D\u0438\u0435 \u0447\u0430\u0442\u0430:", session.name);
-  if (!(newName == null ? void 0 : newName.trim())) return;
-  session.name = newName.trim();
-  session.updatedAt = Date.now();
+  const newName = await showSessionDialog({
+    message: "\u041D\u0430\u0437\u0432\u0430\u043D\u0438\u0435 \u0447\u0430\u0442\u0430:",
+    input: session.name,
+    okLabel: "\u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C"
+  });
+  if (!newName || !newName.trim()) return;
+  const sessions = getSessionIndex();
+  const target = sessions.find((s) => s.id === sessionId);
+  if (!target) return;
+  target.name = newName.trim();
+  target.updatedAt = Date.now();
   saveSessionIndex(sessions);
   populateSessions();
+  updateComposeContext();
   showStatus("\u0427\u0430\u0442 \u043F\u0435\u0440\u0435\u0438\u043C\u0435\u043D\u043E\u0432\u0430\u043D.", "success");
 }
 async function handleDeleteSession(sessionId) {
   var _a;
-  const sessions = getSessionIndex();
-  const session = sessions.find((s) => s.id === sessionId);
-  if (!session || !confirm(`\u0423\u0434\u0430\u043B\u0438\u0442\u044C \xAB${session.name}\xBB? \u042D\u0442\u043E \u043D\u0435\u043B\u044C\u0437\u044F \u043E\u0442\u043C\u0435\u043D\u0438\u0442\u044C.`)) return;
+  const session = getSessionIndex().find((s) => s.id === sessionId);
+  if (!session) return;
+  const accepted = await showSessionDialog({
+    message: `\u0423\u0434\u0430\u043B\u0438\u0442\u044C \u00AB${session.name}\u00BB? \u042D\u0442\u043E \u043D\u0435\u043B\u044C\u0437\u044F \u043E\u0442\u043C\u0435\u043D\u0438\u0442\u044C.`,
+    okLabel: "\u0423\u0434\u0430\u043B\u0438\u0442\u044C",
+    danger: true
+  });
+  if (!accepted) return;
+  const wasCurrent = currentSessionId === sessionId;
+  if (wasCurrent) {
+    if (currentAbortController) currentAbortController.abort();
+    currentSessionId = null;
+    chatHistory = [];
+  }
   localStorage.removeItem(`${SESSION_DATA_PREFIX}${sessionId}`);
-  saveSessionIndex(sessions.filter((s) => s.id !== sessionId));
+  saveSessionIndex(getSessionIndex().filter((s) => s.id !== sessionId));
   if (harnessAgentMode() && ((_a = window.HarnessAgent) == null ? void 0 : _a.invoke1cTool)) {
     try {
       await window.HarnessAgent.invoke1cTool("fs_delete", { path: `sessions/${sessionId}.json` });
     } catch {
     }
   }
-  if (currentSessionId === sessionId) await startNewSession();
+  if (wasCurrent && !currentSessionId) await startNewSession();
   else populateSessions();
-  showStatus(`\xAB${session.name}\xBB \u0443\u0434\u0430\u043B\u0451\u043D.`, "info");
+  showStatus(`\u00AB${session.name}\u00BB \u0443\u0434\u0430\u043B\u0451\u043D.`, "info");
 }
+window.__harnessApplyOnboardingConfig = function(cfg) {
+  if (!window.HarnessAgent || !window.HarnessAgent.applyOnboardingConfig) return;
+  window.HarnessAgent.applyOnboardingConfig(cfg);
+  setComposeDisabledForOnboarding(false);
+  void loadAgentConnectionSettings();
+};
 document.addEventListener("harness-show-onboarding", () => {
   void maybeStartOnboarding();
 });
@@ -18824,7 +19005,7 @@ document.addEventListener("harness-init-applied", () => {
   if (window.__HARNESS_NEEDS_FIRST_RUN !== false) void maybeStartOnboarding();
 });
 if (window.__HARNESS_NEEDS_FIRST_RUN === true) {
-  queueMicrotask(() => {
+  Promise.resolve().then(() => {
     void maybeStartOnboarding();
   });
 }

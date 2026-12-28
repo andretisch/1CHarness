@@ -104,6 +104,15 @@ def main() -> None:
             "1C Windows WebKit 605 raises SyntaxError and drops the page script"
         )
 
+    for name, body in (("СтраницаСкрипт", script_text), ("МостКлейка", glue_maket)):
+        if re.search(r"(?:^|[^\w$.]|window\.)(?:confirm|alert|prompt)\s*\(", body, re.M):
+            raise SystemExit(
+                f"FAIL: {name} uses a native confirm/alert/prompt; "
+                "1C embedded WebKit can hide it behind the form"
+            )
+    if "function showSessionDialog" not in script_text:
+        raise SystemExit("FAIL: СтраницаСкрипт missing in-page showSessionDialog")
+
     # Optional local runtime workspace (gitignored): refuse accidental secrets in tree.
     local_cfg = ROOT / "workspace" / "config.json"
     if local_cfg.is_file():
