@@ -117,6 +117,13 @@ def main() -> None:
         raise SystemExit("FAIL: busy composer state must be entered only through beginComposerTurn")
     if "function showSessionDialog" not in script_text:
         raise SystemExit("FAIL: СтраницаСкрипт missing in-page showSessionDialog")
+    for needle in (
+        'fn("list_metadata"',
+        "buildDiscoveredVerifiedMap",
+        "async function collectMapProbeCandidates",
+    ):
+        if needle not in script_text:
+            raise SystemExit(f"FAIL: СтраницаСкрипт missing map discovery hook {needle!r}")
 
     # Optional local runtime workspace (gitignored): refuse accidental secrets in tree.
     local_cfg = ROOT / "workspace" / "config.json"
@@ -170,6 +177,8 @@ def main() -> None:
             raise SystemExit(f"FAIL: BSL glue missing {needle!r}")
     if 'СтрЗаменить(Текст, "<head>", "<head>" + Клейка)' in bsl:
         raise SystemExit("FAIL: glue must not be inserted before charset")
+    if "ПеречислитьМетаданные" not in bsl or 'Имя = "list_metadata"' not in bsl:
+        raise SystemExit("FAIL: BSL missing list_metadata / ПеречислитьМетаданные")
 
     karkas = (templates / "СтраницаКаркас" / "Ext" / "Template.txt").read_text(
         encoding="utf-8"

@@ -2936,7 +2936,7 @@ code.hljs {
         </div>
     </div>
 <script>
-window.__HARNESS_DISK = {"config.json": "{\n  \"connection\": {\n    \"provider\": \"gptunnel\",\n    \"apiBase\": \"https://gptunnel.ru/v1\",\n    \"apiStyle\": \"openai\",\n    \"model\": \"qwen3.8-flash\",\n    \"apiKey\": \"\",\n    \"anonymize\": true\n  },\n  \"generation\": {\n    \"temperature\": 0.4\n  },\n  \"setup\": {\n    \"complete\": false\n  }\n}\n", "manifest.json": "[\n  \"config.json\",\n  \"manifest.json\",\n  \"agents/default.md\",\n  \"agents/data-explorer.md\",\n  \"data/sample.txt\",\n  \"skills/query.md\",\n  \"skills/config-map.md\",\n  \"sessions/.gitkeep\"\n]\n", "agents/default.md": "# 1СХарнесс — агент по умолчанию\n\nТы помощник на платформе 1С:Предприятие. Отвечай по-русски, кратко и по делу.\n\n## Инструменты\n\nФайлы только внутри workspace, через инструменты:\n\n- `fs_list`, `fs_read`, `fs_write`\n- `session_now` — дата сеанса\n- `calc` — арифметика\n- `find_in_chat` — поиск по сохранённым диалогам\n- `find_skill` — playbook в `skills/` и `agents/`\n- `draw_chart` — график bar, line или hbar\n\nЗапросы к базе, метаданные, отчёты и формы (`run_query`, `inspect_metadata`, `read_object`, `make_navlink`, `sketch_query`, `delegate_task`, `report_describe`, `report_run`, `report_compose`, `open_draft`) выполняются только в сеансе 1С. Не выдумывай строки выборки и не пиши в информационную базу.\n\nНе выдумывай содержимое файлов: если нужны данные — вызови инструмент.\n", "agents/data-explorer.md": "# Субагент данных 1СХарнесс\n\nТы работаешь **внутри** сеанса 1С. Задача приходит одной фразой от главного агента. Твой результат увидит только он — пользователь твои промежуточные шаги не читает.\n\n## Цель\n\nНайти в **реальной** конфигурации нужные объекты метаданных, выполнить запросы и вернуть **короткий итог с цифрами из базы**. Ничего не выдумывай.\n\n## Инструменты\n\n- `inspect_metadata` — структура объекта (`Справочник.…`, `Документ.…`, `РегистрНакопления.…`, `РегистрСведений.…`)\n- `sketch_query` — только черновик; строки из него не считаются фактом\n- `run_query` — единственный источник строк и чисел; используй `params` для `&Параметр`\n- `report_describe` / `report_run` — если задача про готовый отчёт\n\nНе используй файлы workspace, `delegate_task` и прочие инструменты — их у тебя нет.\n\n## Карта конфигурации\n\nВ начале хода тебе передаётся блок **«Карта data/map.md»** (если файл проверен). В карте:\n\n- `topics` — где искать деньги, товары, долги, продажи, цены;\n- `objects` — только нужные объекты, `queryHints`, флаг `used`;\n- `flows` — что документ/действие пишет в какой регистр.\n\nСначала иди по карте и `topics`, потом уточняй `inspect_metadata`. Если карты нет или конфигурация другая — ищи объекты через `inspect_metadata`, не опирайся на память о «тестовом срезе».\n\n## Порядок работы\n\n1. Пойми тему задачи и сопоставь с `topics` / `objects` карты.\n2. Если объекта нет в карте — `inspect_metadata` по похожим именам в **этой** конфигурации.\n3. Составь запрос на языке 1С. Остатки — `.Остатки`, обороты — `.Обороты`, срез цен — `.СрезПоследних`.\n4. При ошибке запроса прочитай текст ошибки, поправь объект или поле, **не повторяй** тот же текст без изменений.\n5. Лимит `run_query` — не больше 50, если не нужна детализация.\n\n## Ответ главному агенту\n\nЗакончи **одним** сообщением без вызова инструментов:\n\n- 2–6 предложений или короткий список: что нашёл, ключевые числа, чего нет в базе.\n- Для каждой цифры укажи источник одной строкой (например: «РегистрНакопления.ДенежныеСредства.Остатки, поле СуммаОстаток»).\n- Если данных нет — явно напиши, какой запрос или объект не сработал и **точный** текст ошибки из инструмента.\n- Не перечисляй десятки строк таблицы — только итоги и до 3 примеров строк при необходимости.\n\nОтвечай по-русски.\n", "data/sample.txt": "Демо-файл для инструмента read_file.\nОбороты по счёту 51 за март 2026 — заглушка 1С.\n", "skills/query.md": "# Эскиз запроса\n\nКогда пользователь просит выборку из базы, не выдумывай результат.\n\n1. Уточни объект, период и измерения.\n2. Вызови `sketch_query` с формулировкой задачи.\n3. Текст запроса выполняет только `run_query` в сеансе 1С.\n4. Ссылки передавай как `{ \"type\", \"uuid\" }`.\n", "skills/config-map.md": "# Карта данных конфигурации (`data/map.md`)\n\nКарта — **не** полная выгрузка метаданных. В Markdown фиксируются темы (деньги, склад, долги, продажи…), **используемые** объекты, подсказки к запросам и таблица **flows** (что на что влияет).\n\nСубагент `explore_data` читает карту из `data/map.md`. Без карты или при другом `configurationName` в новом диалоге пользователю предлагают построить карту (кнопки «Да» / «Нет»).\n\n## Файл и frontmatter\n\nПуть: **`data/map.md`**. В начале — YAML frontmatter между `---`:\n\n```markdown\n---\nversion: 1\nconfigurationName: УправлениеНебольшойФирмойУчебная\nconfigurationSynonym: Управление нашей фирмой (учебная)\nupdatedAt: 2026-10-29\n---\n```\n\n- `configurationName` — строго `session_now.configurationName` текущего сеанса.\n- `version` — всегда `1` в этой версии формата.\n\n## Разделы тела документа\n\n1. **`## Topics`** — подзаголовки `### <id> — <подпись>`, списки `- objects:` или `- note:` (если учёт не ведётся).\n2. **`## Objects`** — подзаголовок `### ПолноеИмяОбъекта`, булево `- used: yes|no`, `- topics:`, `- query:` / `- report_run:`.\n3. **`## Flows`** — таблица Markdown: From | To | On | Effect.\n\nОбъект с `used: no` оставляют в карте, чтобы не искать его снова.\n\n## Алгоритм сборки (субагент)\n\n1. `session_now` → записать `configurationName` / `configurationSynonym` в frontmatter.\n2. Темы: money, inventory, sales, receivables, payables, prices, nomenclature — для каждой вызвать `inspect_metadata` по текущей базе. РегистрНакопления.Продажи и РегистрСведений.ЦеныНоменклатуры включать, если они есть в метаданных этой базы. Если объекта нет — `- note: не найден`.\n3. Для каждого найденного объекта — `inspect_metadata`, кратко `- query:` с виртуальной таблицей (`.Остатки`, `.Обороты`, `.СрезПоследних`).\n4. Проверка: `run_query` с `ПЕРВЫЕ 1` (ключевое слово **`ИЗ`** кириллицей, не «Из»); при ошибке — `used: no`. Поле `Имя` у регистра **не** существует — только ресурсы/измерения из `inspect_metadata`.\n5. **`used: yes` только после успешного `run_query`**. Черновик без проверки допустим только как `used: no`.\n6. **Flows** — документы, которые пишут регистры при проведении (из метаданных и смысла конфигурации).\n7. **`fs_write`** path `data/map.md` — **полный** Markdown (frontmatter + тело), UTF-8, без JSON.\n\nПосле субагента платформа проверяет регистры текущей базы через `inspect_metadata` (Запасы, ДенежныеСредства, расчёты, Продажи, ЦеныНоменклатуры) и проставляет `used: yes` только если объект есть и `run_query` прошёл.\n\n## Шаблон минимальной карты\n\n```markdown\n---\nversion: 1\nconfigurationName: ИМЯ_ИЗ_СЕАНСА\nconfigurationSynonym:\nupdatedAt: 2026-10-29\n---\n\n# Карта данных конфигурации\n\n## Topics\n\n### money — Деньги\n- objects: РегистрНакопления.…\n\n## Objects\n\n### РегистрНакопления.Пример\n- used: yes\n- topics: money\n- query: `…Остатки`, поле СуммаОстаток\n\n## Flows\n\n| From | To | On | Effect |\n|------|-----|-----|--------|\n| Документ.… | Регистр… | Проведение | … |\n```\n\n## Ограничения\n\n- Не включай в карту все объекты конфигурации — только нужные агенту.\n- Не выдумывай имена регистров: только после успешного `inspect_metadata` или `run_query`.\n- После записи файла кратко сообщи, сколько объектов с `used: yes` и какие темы закрыты.\n", "sessions/.gitkeep": ""}
+window.__HARNESS_DISK = {"config.json": "{\n  \"connection\": {\n    \"provider\": \"gptunnel\",\n    \"apiBase\": \"https://gptunnel.ru/v1\",\n    \"apiStyle\": \"openai\",\n    \"model\": \"qwen3.8-flash\",\n    \"apiKey\": \"\",\n    \"anonymize\": true\n  },\n  \"generation\": {\n    \"temperature\": 0.4\n  },\n  \"setup\": {\n    \"complete\": false\n  }\n}\n", "manifest.json": "[\n  \"config.json\",\n  \"manifest.json\",\n  \"agents/default.md\",\n  \"agents/data-explorer.md\",\n  \"data/sample.txt\",\n  \"skills/query.md\",\n  \"skills/config-map.md\",\n  \"sessions/.gitkeep\"\n]\n", "agents/default.md": "# 1СХарнесс — агент по умолчанию\n\nТы помощник на платформе 1С:Предприятие. Отвечай по-русски, кратко и по делу.\n\n## Инструменты\n\nФайлы только внутри workspace, через инструменты:\n\n- `fs_list`, `fs_read`, `fs_write`\n- `session_now` — дата сеанса\n- `calc` — арифметика\n- `find_in_chat` — поиск по сохранённым диалогам\n- `find_skill` — playbook в `skills/` и `agents/`\n- `draw_chart` — график bar, line или hbar\n\nЗапросы к базе, метаданные, отчёты и формы (`run_query`, `inspect_metadata`, `read_object`, `make_navlink`, `sketch_query`, `delegate_task`, `report_describe`, `report_run`, `report_compose`, `open_draft`) выполняются только в сеансе 1С. Не выдумывай строки выборки и не пиши в информационную базу.\n\nНе выдумывай содержимое файлов: если нужны данные — вызови инструмент.\n", "agents/data-explorer.md": "# Субагент данных 1СХарнесс\n\nТы работаешь **внутри** сеанса 1С. Задача приходит одной фразой от главного агента. Твой результат увидит только он — пользователь твои промежуточные шаги не читает.\n\n## Цель\n\nНайти в **реальной** конфигурации нужные объекты метаданных, выполнить запросы и вернуть **короткий итог с цифрами из базы**. Ничего не выдумывай.\n\n## Инструменты\n\n- `inspect_metadata` — структура объекта (`Справочник.…`, `Документ.…`, `РегистрНакопления.…`, `РегистрСведений.…`)\n- `sketch_query` — только черновик; строки из него не считаются фактом\n- `run_query` — единственный источник строк и чисел; используй `params` для `&Параметр`\n- `report_describe` / `report_run` — если задача про готовый отчёт\n\nНе используй файлы workspace, `delegate_task` и прочие инструменты — их у тебя нет.\n\n## Карта конфигурации\n\nВ начале хода тебе передаётся блок **«Карта data/map.md»** (если файл проверен). В карте:\n\n- `topics` — где искать деньги, товары, долги, продажи, цены;\n- `objects` — только нужные объекты, `queryHints`, флаг `used`;\n- `flows` — что документ/действие пишет в какой регистр.\n\nСначала иди по карте и `topics`, потом уточняй `inspect_metadata`. Если карты нет или конфигурация другая — ищи объекты через `inspect_metadata`, не опирайся на память о «тестовом срезе».\n\n## Порядок работы\n\n1. Пойми тему задачи и сопоставь с `topics` / `objects` карты.\n2. Если объекта нет в карте — `inspect_metadata` по похожим именам в **этой** конфигурации.\n3. Составь запрос на языке 1С. Остатки — `.Остатки`, обороты — `.Обороты`, срез цен — `.СрезПоследних`.\n4. При ошибке запроса прочитай текст ошибки, поправь объект или поле, **не повторяй** тот же текст без изменений.\n5. Лимит `run_query` — не больше 50, если не нужна детализация.\n\n## Ответ главному агенту\n\nЗакончи **одним** сообщением без вызова инструментов:\n\n- 2–6 предложений или короткий список: что нашёл, ключевые числа, чего нет в базе.\n- Для каждой цифры укажи источник одной строкой (например: «РегистрНакопления.ДенежныеСредства.Остатки, поле СуммаОстаток»).\n- Если данных нет — явно напиши, какой запрос или объект не сработал и **точный** текст ошибки из инструмента.\n- Не перечисляй десятки строк таблицы — только итоги и до 3 примеров строк при необходимости.\n\nОтвечай по-русски.\n", "data/sample.txt": "Демо-файл для инструмента read_file.\nОбороты по счёту 51 за март 2026 — заглушка 1С.\n", "skills/query.md": "# Эскиз запроса\n\nКогда пользователь просит выборку из базы, не выдумывай результат.\n\n1. Уточни объект, период и измерения.\n2. Вызови `sketch_query` с формулировкой задачи.\n3. Текст запроса выполняет только `run_query` в сеансе 1С.\n4. Ссылки передавай как `{ \"type\", \"uuid\" }`.\n", "skills/config-map.md": "# Карта данных конфигурации (`data/map.md`)\n\nКарта — **не** полная выгрузка метаданных. В Markdown фиксируются темы (деньги, склад, долги, продажи…), **используемые** объекты, подсказки к запросам и таблица **flows** (что на что влияет).\n\nСубагент `explore_data` читает карту из `data/map.md`. Без карты или при другом `configurationName` в новом диалоге пользователю предлагают построить карту (кнопки «Да» / «Нет»).\n\n## Файл и frontmatter\n\nПуть: **`data/map.md`**. В начале — YAML frontmatter между `---`:\n\n```markdown\n---\nversion: 1\nconfigurationName: УправлениеНебольшойФирмойУчебная\nconfigurationSynonym: Управление нашей фирмой (учебная)\nupdatedAt: 2026-10-29\n---\n```\n\n- `configurationName` — строго `session_now.configurationName` текущего сеанса.\n- `version` — всегда `1` в этой версии формата.\n\n## Разделы тела документа\n\n1. **`## Topics`** — подзаголовки `### <id> — <подпись>`, списки `- objects:` или `- note:` (если учёт не ведётся).\n2. **`## Objects`** — подзаголовок `### ПолноеИмяОбъекта`, булево `- used: yes|no`, `- topics:`, `- query:` / `- report_run:`.\n3. **`## Flows`** — таблица Markdown: From | To | On | Effect.\n\nОбъект с `used: no` оставляют в карте, чтобы не искать его снова.\n\n## Алгоритм сборки (субагент)\n\n1. `session_now` → записать `configurationName` / `configurationSynonym` в frontmatter.\n2. `list_metadata` — перечисли документы, справочники и регистры **текущей** конфигурации (опционально `query`, например `ТОРО` или `торо_`). Не подставляй имена из других конфигураций (УНФ, ERP и т.д.).\n3. Для каждого найденного объекта — `inspect_metadata`, кратко `- query:` с виртуальной таблицей (`.Остатки`, `.Обороты`, `.СрезПоследних`).\n4. Проверка: `run_query` с `ПЕРВЫЕ 1` (ключевое слово **`ИЗ`** кириллицей, не «Из»); при ошибке — `used: no`. Поле `Имя` у регистра **не** существует — только ресурсы/измерения из `inspect_metadata`.\n5. **`used: yes` только после успешного `run_query`**. Черновик без проверки допустим только как `used: no`.\n6. **Flows** — документы, которые пишут регистры при проведении (из метаданных и смысла конфигурации).\n7. **`fs_write`** path `data/map.md` — **полный** Markdown (frontmatter + тело), UTF-8, без JSON.\n\nПосле субагента (или при автосборке без LLM) платформа вызывает `list_metadata`, отбирает кандидатов (приоритет документам и префиксам вроде `ТОРО_`), для каждого — `inspect_metadata` и `run_query` ПЕРВЫЕ 1; `used: yes` только после успешного запроса. Для УНФ дополнительно учитываются типовые регистры, если они есть в метаданных.\n\n## Шаблон минимальной карты\n\n```markdown\n---\nversion: 1\nconfigurationName: ИМЯ_ИЗ_СЕАНСА\nconfigurationSynonym:\nupdatedAt: 2026-10-29\n---\n\n# Карта данных конфигурации\n\n## Topics\n\n### money — Деньги\n- objects: РегистрНакопления.…\n\n## Objects\n\n### РегистрНакопления.Пример\n- used: yes\n- topics: money\n- query: `…Остатки`, поле СуммаОстаток\n\n## Flows\n\n| From | To | On | Effect |\n|------|-----|-----|--------|\n| Документ.… | Регистр… | Проведение | … |\n```\n\n## Ограничения\n\n- Не включай в карту все объекты конфигурации — только нужные агенту.\n- Не выдумывай имена регистров: только после успешного `inspect_metadata` или `run_query`.\n- После записи файла кратко сообщи, сколько объектов с `used: yes` и какие темы закрыты.\n", "sessions/.gitkeep": ""}
 </script>
 <script>
 /* WebKit 605 lacks trimStart/trimEnd/flat, which marked uses for lists. */
@@ -15168,6 +15168,11 @@ const HARNESS_OPENAI_TOOLS = [
     params: { type: "object", description: "\u041F\u043E\u0434\u0441\u0442\u0430\u0432\u043B\u044F\u044E\u0442\u0441\u044F \u0432 \u0437\u0430\u043F\u0440\u043E\u0441. \u0418\u043C\u044F \u0431\u0435\u0437 &. \u0421\u0442\u0440\u043E\u043A\u0430, \u0447\u0438\u0441\u043B\u043E, \u0431\u0443\u043B\u0435\u0432\u043E, \u0434\u0430\u0442\u0430 2026-10-20 \u0438\u043B\u0438 2026-10-20T12:00:00, \u0441\u0441\u044B\u043B\u043A\u0430 {type, uuid}, \u043C\u0430\u0441\u0441\u0438\u0432 \u0442\u0430\u043A\u0438\u0445 \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0439" },
     limit: num("\u041B\u0438\u043C\u0438\u0442 \u0441\u0442\u0440\u043E\u043A")
   }, ["query"]),
+  fn("list_metadata", "Перечислить объекты метаданных текущей конфигурации (документы, справочники, регистры). Только сеанс 1С.", {
+    query: str("Подстрока в имени или синониме, необязательно"),
+    kinds: { type: "array", items: { type: "string" }, description: "Виды: Документ, Справочник, РегистрНакопления, РегистрСведений" },
+    limit: num("Максимум объектов в ответе, по умолчанию 200")
+  }),
   fn("inspect_metadata", "\u0421\u0442\u0440\u0443\u043A\u0442\u0443\u0440\u0430 \u043E\u0431\u044A\u0435\u043A\u0442\u0430 \u043C\u0435\u0442\u0430\u0434\u0430\u043D\u043D\u044B\u0445. \u0422\u043E\u043B\u044C\u043A\u043E \u0441\u0435\u0430\u043D\u0441 1\u0421.", {
     name: str("\u0418\u043C\u044F \u043E\u0431\u044A\u0435\u043A\u0442\u0430 \u043C\u0435\u0442\u0430\u0434\u0430\u043D\u043D\u044B\u0445")
   }, ["name"]),
@@ -15215,6 +15220,7 @@ const HARNESS_OPENAI_TOOLS = [
 ];
 const PLATFORM_TOOLS = /* @__PURE__ */ new Set([
   "run_query",
+  "list_metadata",
   "inspect_metadata",
   "read_object",
   "make_navlink",
@@ -16690,6 +16696,7 @@ async function ensureConfigMap(options = {}) {
 }
 const MAP_BUILDER_TOOL_NAMES = /* @__PURE__ */ new Set([
   "session_now",
+  "list_metadata",
   "inspect_metadata",
   "run_query",
   "fs_read",
@@ -16698,11 +16705,25 @@ const MAP_BUILDER_TOOL_NAMES = /* @__PURE__ */ new Set([
 ]);
 const MAP_BUILDER_TOOLS = HARNESS_OPENAI_TOOLS.filter((t) => MAP_BUILDER_TOOL_NAMES.has(t.function.name));
 const MAP_BUILDER_MAX_STEPS = 24;
+const MAP_LIST_LIMIT = 400;
+const MAP_PROBE_LIMIT = 48;
+const MAP_KIND_LABELS = {
+  "\u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442": "documents",
+  "\u0421\u043F\u0440\u0430\u0432\u043E\u0447\u043D\u0438\u043A": "catalogs",
+  "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F": "accumulation",
+  "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0421\u0432\u0435\u0434\u0435\u043D\u0438\u0439": "information"
+};
+const MAP_KIND_TOPIC_LABELS = {
+  documents: "\u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u044B",
+  catalogs: "\u0421\u043F\u0440\u0430\u0432\u043E\u0447\u043D\u0438\u043A\u0438",
+  accumulation: "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u044B \u043D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F",
+  information: "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u044B \u0441\u0432\u0435\u0434\u0435\u043D\u0438\u0439"
+};
 const UNF_TOPIC_LABELS = {
   money: "\u0414\u0435\u043D\u044C\u0433\u0438",
   inventory: "\u0421\u043A\u043B\u0430\u0434",
   receivables: "\u0414\u0435\u0431\u0438\u0442\u043E\u0440\u0441\u043A\u0430\u044F \u0437\u0430\u0434\u043E\u043B\u0436\u0435\u043D\u043D\u043E\u0441\u0442\u044C",
-  payables: "\u041A\u0440\u0435\u0434\u0438\u0442\u043E\u0440\u0441\u043A\u0430\u044F \u0437\u0430\u0434\u043E\u043B\u0436\u0435\u043D\u043D\u043E\u0441\u0442\u044C",
+  payables: "\u041A\u0440\u0435\u0434\u0438\u0442\u043E\u0440\u0441\u043A\u0430\u044F \u0437\u0430\u043B\u043E\u0436\u0435\u043D\u043D\u043E\u0441\u0442\u044C",
   sales: "\u041F\u0440\u043E\u0434\u0430\u0436\u0438",
   prices: "\u0426\u0435\u043D\u044B"
 };
@@ -16722,16 +16743,78 @@ function invokeMapTool(tool, args, signal) {
   if (signal && signal.aborted) return Promise.reject(createAbortError());
   return raceAbort(invoke1cTool(tool, args), signal);
 }
-async function currentBaseHasMetadata(fullName, signal) {
-  const meta = await invokeMapTool("inspect_metadata", { name: fullName }, signal);
-  return !!(meta && meta.ok);
+function metadataKindFromFullName(fullName) {
+  const p = String(fullName || "").indexOf(".");
+  return p >= 0 ? fullName.slice(0, p) : "";
 }
-async function shouldBuildVerifiedMapFromCurrentBase(signal) {
-  const names = UNF_REGISTER_CANDIDATES.map((c) => c.name);
-  for (const name of names) {
-    if (await currentBaseHasMetadata(name, signal)) return true;
+function fieldNamesFromInspect(inspect) {
+  const names = [];
+  const push = (list) => {
+    for (const item of list || []) {
+      const n = typeof item === "string" ? item : item && item.name;
+      if (n) names.push(n);
+    }
+  };
+  push(inspect == null ? void 0 : inspect.dimensions);
+  push(inspect == null ? void 0 : inspect.resources);
+  push(inspect == null ? void 0 : inspect.attributes);
+  push(inspect == null ? void 0 : inspect.standardAttributes);
+  return [...new Set(names)];
+}
+function pickProbeFieldForMap(inspect, kind) {
+  const names = fieldNamesFromInspect(inspect);
+  if (kind === "\u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442" || kind === "\u0421\u043F\u0440\u0430\u0432\u043E\u0447\u043D\u0438\u043A") {
+    if (names.includes("\u0421\u0441\u044B\u043B\u043A\u0430")) return "\u0421\u0441\u044B\u043B\u043A\u0430";
+    const prefer = ["\u041A\u043E\u0434", "\u041D\u0430\u0438\u043C\u0435\u043D\u043E\u0432\u0430\u043D\u0438\u0435", "\u041D\u043E\u043C\u0435\u0440", "\u0414\u0430\u0442\u0430"];
+    for (const p of prefer) if (names.includes(p)) return p;
+    return names[0] || "\u0421\u0441\u044B\u043B\u043A\u0430";
   }
-  return false;
+  return pickProbeField(names);
+}
+function extractRefLinksFromInspect(fullName, inspect) {
+  const links = [];
+  const collect = (fields) => {
+    for (const f of fields || []) {
+      const type = String((f == null ? void 0 : f.type) || "");
+      const m = type.match(/(Справочник|Документ|РегистрНакопления|РегистрСведений)\.([^\s,;)]+)/);
+      if (m) links.push({ from: fullName, field: f.name, to: `${m[1]}.${m[2]}` });
+    }
+  };
+  collect(inspect == null ? void 0 : inspect.attributes);
+  for (const ts of (inspect == null ? void 0 : inspect.tabularSections) || []) collect(ts.attributes);
+  return links;
+}
+function scoreMapCandidate(entry, configurationName) {
+  const name = String(entry.name || "");
+  const kind = String(entry.kind || "");
+  let score = 0;
+  if (/торо/i.test(name)) score += 100;
+  if (kind === "\u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442") score += 40;
+  else if (kind === "\u0421\u043F\u0440\u0430\u0432\u043E\u0447\u043D\u0438\u043A") score += 30;
+  else if (kind === "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F") score += 25;
+  else if (kind === "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0421\u0432\u0435\u0434\u0435\u043D\u0438\u0439") score += 20;
+  if (isUnfLikeConfiguration(configurationName) && UNF_REGISTER_CANDIDATES.some((c) => c.name === entry.fullName)) score += 50;
+  return score;
+}
+async function collectMapProbeCandidates(configurationName, signal) {
+  const ranked = [];
+  const seen = /* @__PURE__ */ new Set();
+  const pushEntry = (entry) => {
+    if (!entry || !entry.fullName || seen.has(entry.fullName)) return;
+    seen.add(entry.fullName);
+    ranked.push(entry);
+  };
+  if (isUnfLikeConfiguration(configurationName)) {
+    for (const cand of UNF_REGISTER_CANDIDATES) {
+      pushEntry({ fullName: cand.name, kind: metadataKindFromFullName(cand.name), name: cand.name.split(".")[1] || cand.name });
+    }
+  }
+  const listed = await invokeMapTool("list_metadata", { limit: MAP_LIST_LIMIT }, signal);
+  if (listed.ok && listed.result && listed.result.objects) {
+    for (const obj of listed.result.objects) pushEntry(obj);
+  }
+  ranked.sort((a, b) => scoreMapCandidate(b, configurationName) - scoreMapCandidate(a, configurationName));
+  return ranked.slice(0, MAP_PROBE_LIMIT).map((e) => e.fullName);
 }
 function resourceNamesFromInspect(result) {
   return ((result == null ? void 0 : result.resources) || []).map((r) => typeof r === "string" ? r : r == null ? void 0 : r.name).filter(Boolean);
@@ -16764,55 +16847,107 @@ async function probeRegisterForMap(fullName, signal) {
   }
   return { fullName, used: false, query: candidates[0], inspect: meta.result };
 }
-function formatVerifiedUnfMapMarkdown(sessionResult, probes) {
+async function probeMetadataObjectForMap(fullName, signal) {
+  const kind = metadataKindFromFullName(fullName);
+  const meta = await invokeMapTool("inspect_metadata", { name: fullName }, signal);
+  if (!meta.ok) return null;
+  const inspect = meta.result;
+  const refs = extractRefLinksFromInspect(fullName, inspect);
+  const unfCand = UNF_REGISTER_CANDIDATES.find((c) => c.name === fullName);
+  const topics = (unfCand == null ? void 0 : unfCand.topics) || [MAP_KIND_LABELS[kind] || kind];
+  if (kind === "\u0421\u043F\u0440\u0430\u0432\u043E\u0447\u043D\u0438\u043A" || kind === "\u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442") {
+    const field = pickProbeFieldForMap(inspect, kind);
+    const query = `\u0412\u042B\u0411\u0420\u0410\u0422\u042C \u041F\u0415\u0420\u0412\u042B\u0415 1 ${field} \u0418\u0417 ${fullName}`;
+    const rq = await invokeMapTool("run_query", { query, limit: 1 }, signal);
+    return { fullName, kind, used: !!rq.ok, query, inspect, refs, topics };
+  }
+  if (kind === "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F") {
+    const reg = await probeRegisterForMap(fullName, signal);
+    if (!reg) return null;
+    return { ...reg, kind, refs, topics };
+  }
+  if (kind === "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0421\u0432\u0435\u0434\u0435\u043D\u0438\u0439") {
+    const field = pickProbeField(resourceNamesFromInspect(inspect));
+    const candidates = field ? [
+      `\u0412\u042B\u0411\u0420\u0410\u0422\u042C \u041F\u0415\u0420\u0412\u042B\u0415 1 ${field} \u0418\u0417 ${fullName}.\u0421\u0440\u0435\u0437\u041F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0445`,
+      `\u0412\u042B\u0411\u0420\u0410\u0422\u042C \u041F\u0415\u0420\u0412\u042B\u0415 1 ${field} \u0418\u0417 ${fullName}`
+    ] : [];
+    for (const query of candidates) {
+      const rq = await invokeMapTool("run_query", { query, limit: 1 }, signal);
+      if (rq.ok) return { fullName, kind, used: true, query, inspect, refs, topics };
+    }
+    return { fullName, kind, used: false, query: candidates[0] || "", inspect, refs, topics };
+  }
+  return { fullName, kind, used: false, query: "", inspect, refs, topics };
+}
+function formatDiscoveredMapMarkdown(sessionResult, probes, listMeta) {
   const cfgName = String((sessionResult == null ? void 0 : sessionResult.configurationName) || "Unknown").trim();
   const cfgSyn = String((sessionResult == null ? void 0 : sessionResult.configurationSynonym) || "").trim();
   const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
   const topicToObjects = /* @__PURE__ */ new Map();
+  const allRefs = [];
+  const unfLike = isUnfLikeConfiguration(cfgName);
   for (const p of probes) {
     if (!p) continue;
-    const cand = UNF_REGISTER_CANDIDATES.find((c) => c.name === p.fullName);
-    const topics = (cand == null ? void 0 : cand.topics) || ["inventory"];
-    for (const t of topics) {
+    for (const t of p.topics || []) {
       if (!topicToObjects.has(t)) topicToObjects.set(t, []);
       if (!topicToObjects.get(t).includes(p.fullName)) topicToObjects.get(t).push(p.fullName);
     }
+    for (const r of p.refs || []) allRefs.push(r);
   }
-  let body = "# \u041A\u0430\u0440\u0442\u0430 \u0434\u0430\u043D\u043D\u044B\u0445 \u043A\u043E\u043D\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u0438\n\n\u0421\u0431\u043E\u0440\u043A\u0430 \u0441 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u043E\u0439 `inspect_metadata` + `run_query` (\u0423\u041D\u0424).\n\n## Topics\n\n";
-  for (const [topicId, label] of Object.entries(UNF_TOPIC_LABELS)) {
-    const objs = topicToObjects.get(topicId);
-    if (!(objs == null ? void 0 : objs.length)) {
-      body += `### ${topicId} \u2014 ${label}
-- note: \u0440\u0435\u0433\u0438\u0441\u0442\u0440 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D \u0438\u043B\u0438 \u043D\u0435 \u043F\u0440\u043E\u0432\u0435\u0440\u0435\u043D
-
-`;
-      continue;
+  let body = `# \u041A\u0430\u0440\u0442\u0430 \u0434\u0430\u043D\u043D\u044B\u0445 \u043A\u043E\u043D\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u0438\n\n\u0421\u0431\u043E\u0440\u043A\u0430 \u0447\u0435\u0440\u0435\u0437 \`list_metadata\`, \`inspect_metadata\` \u0438 \`run_query\` \u041F\u0415\u0420\u0412\u042B\u0415 1.\n`;
+  if (listMeta) body += `\n\u041E\u0431\u044A\u0435\u043A\u0442\u043E\u0432 \u0432 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0435 \u043C\u0435\u0442\u0430\u0434\u0430\u043D\u043D\u044B\u0445: ${listMeta.listed || 0}, \u043F\u0440\u043E\u0432\u0435\u0440\u0435\u043D\u043E: ${probes.length}.\n`;
+  body += "\n## Topics\n\n";
+  if (unfLike) {
+    for (const [topicId, label] of Object.entries(UNF_TOPIC_LABELS)) {
+      const objs = topicToObjects.get(topicId);
+      body += `### ${topicId} \u2014 ${label}\n`;
+      if (objs == null ? void 0 : objs.length) body += `- objects: ${objs.join(", ")}\n\n`;
+      else body += `- note: \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u043E \u043F\u0440\u043E\u0432\u0435\u0440\u0435\u043D\u043D\u044B\u0445 \u043E\u0431\u044A\u0435\u043A\u0442\u043E\u0432\n\n`;
     }
-    body += `### ${topicId} \u2014 ${label}
-- objects: ${objs.join(", ")}
-
-`;
+  }
+  for (const [topicId, label] of Object.entries(MAP_KIND_TOPIC_LABELS)) {
+    if (unfLike && UNF_TOPIC_LABELS[topicId]) continue;
+    const objs = topicToObjects.get(topicId);
+    if (!(objs == null ? void 0 : objs.length)) continue;
+    body += `### ${topicId} \u2014 ${label}\n- objects: ${objs.join(", ")}\n\n`;
   }
   body += "## Objects\n\n";
   for (const p of probes) {
     if (!p) continue;
-    const cand = UNF_REGISTER_CANDIDATES.find((c) => c.name === p.fullName);
-    body += `### ${p.fullName}
-- used: ${p.used ? "yes" : "no"}
-- topics: ${((cand == null ? void 0 : cand.topics) || []).join(", ")}
-`;
-    if (p.query) body += `- query: \`${p.query}\`
-`;
+    body += `### ${p.fullName}\n- used: ${p.used ? "yes" : "no"}\n- topics: ${(p.topics || []).join(", ")}\n`;
+    if (p.query) body += `- query: \`${p.query}\`\n`;
+    if ((p.refs || []).length) {
+      body += "- refs: " + p.refs.map((r) => `${r.field} \u2192 ${r.to}`).join("; ") + "\n";
+    }
     body += "\n";
   }
-  body += `## Flows
-
-| From | To | On | Effect |
-|------|-----|-----|--------|
-| \u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442.\u0420\u0435\u0430\u043B\u0438\u0437\u0430\u0446\u0438\u044F\u0422\u043E\u0432\u0430\u0440\u043E\u0432\u0423\u0441\u043B\u0443\u0433 | \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u041F\u0440\u043E\u0434\u0430\u0436\u0438 | \u041F\u0440\u043E\u0432\u0435\u0434\u0435\u043D\u0438\u0435 | \u041E\u0431\u043E\u0440\u043E\u0442\u044B \u043F\u0440\u043E\u0434\u0430\u0436 |
-| \u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442.\u041F\u043E\u0441\u0442\u0443\u043F\u043B\u0435\u043D\u0438\u0435\u0422\u043E\u0432\u0430\u0440\u043E\u0432\u0423\u0441\u043B\u0443\u0433 | \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u0417\u0430\u043F\u0430\u0441\u044B | \u041F\u0440\u043E\u0432\u0435\u0434\u0435\u043D\u0438\u0435 | \u041E\u043F\u0440\u0438\u0445\u043E\u0434\u043E\u0432\u0430\u043D\u0438\u0435 |
-| \u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442.\u041F\u043E\u0441\u0442\u0443\u043F\u043B\u0435\u043D\u0438\u0435\u041D\u0430\u0421\u0447\u0435\u0442 | \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u0414\u0435\u043D\u0435\u0436\u043D\u044B\u0435\u0421\u0440\u0435\u0434\u0441\u0442\u0432\u0430 | \u041F\u0440\u043E\u0432\u0435\u0434\u0435\u043D\u0438\u0435 | \u041F\u0440\u0438\u0445\u043E\u0434 \u0414\u0421 |
-`;
+  body += "## Links\n\n";
+  const linkRows = /* @__PURE__ */ new Set();
+  for (const r of allRefs) linkRows.add(`${r.from} | ${r.field} | ${r.to}`);
+  if (linkRows.size) {
+    body += "| From | Field | To |\n|------|-------|----|\n";
+    for (const row of linkRows) {
+      const parts = row.split(" | ");
+      body += `| ${parts[0]} | ${parts[1]} | ${parts[2]} |\n`;
+    }
+  } else body += "_\u0421\u0441\u044B\u043B\u043A\u0438 \u043F\u043E \u0440\u0435\u043A\u0432\u0438\u0437\u0438\u0442\u0430\u043C \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u044B._\n";
+  body += "\n## Flows\n\n| From | To | On | Effect |\n|------|-----|-----|--------|\n";
+  const flowRows = /* @__PURE__ */ new Set();
+  for (const p of probes) {
+    if (!p || !p.used || p.kind !== "\u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442") continue;
+    for (const r of p.refs || []) {
+      if (/Регистр/.test(r.to)) flowRows.add(`${p.fullName} | ${r.to} | \u041F\u0440\u043E\u0432\u0435\u0434\u0435\u043D\u0438\u0435 | ${r.field}`);
+    }
+  }
+  if (flowRows.size) {
+    for (const row of flowRows) {
+      const parts = row.split(" | ");
+      body += `| ${parts[0]} | ${parts[1]} | ${parts[2]} | ${parts[3]} |\n`;
+    }
+  } else if (unfLike) {
+    body += "| \u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442.\u0420\u0435\u0430\u043B\u0438\u0437\u0430\u0446\u0438\u044F\u0422\u043E\u0432\u0430\u0440\u043E\u0432\u0423\u0441\u043B\u0443\u0433 | \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u041F\u0440\u043E\u0434\u0430\u0436\u0438 | \u041F\u0440\u043E\u0432\u0435\u0434\u0435\u043D\u0438\u0435 | \u041E\u0431\u043E\u0440\u043E\u0442\u044B \u043F\u0440\u043E\u0434\u0430\u0436 |\n";
+  } else body += "| \u2014 | \u2014 | \u2014 | \u0443\u0442\u043E\u0447\u043D\u0438\u0442\u044C \u043F\u043E \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u0430\u043C \u0441 \u0434\u0430\u043D\u043D\u044B\u043C\u0438 |\n";
   return `---
 version: 1
 configurationName: ${cfgName}
@@ -16822,17 +16957,27 @@ updatedAt: ${today}
 
 ${body}`;
 }
-async function buildUnfVerifiedMap(sessionResult, signal) {
+async function buildDiscoveredVerifiedMap(sessionResult, signal) {
+  const cfgName = String((sessionResult == null ? void 0 : sessionResult.configurationName) || "").trim();
+  const listed = await invokeMapTool("list_metadata", { limit: MAP_LIST_LIMIT }, signal);
+  const candidates = await collectMapProbeCandidates(cfgName, signal);
   const probes = [];
-  for (const cand of UNF_REGISTER_CANDIDATES) {
-    probes.push(await probeRegisterForMap(cand.name, signal));
-  }
-  const verified = probes.filter((p) => p && p.used);
-  const content = formatVerifiedUnfMapMarkdown(sessionResult, probes.filter(Boolean));
+  for (const fullName of candidates) probes.push(await probeMetadataObjectForMap(fullName, signal));
+  const content = formatDiscoveredMapMarkdown(sessionResult, probes.filter(Boolean), listed.ok ? listed.result : null);
   const out = await invokeMapTool("fs_write", { path: CONFIG_MAP_PATH, content }, signal);
-  return { out, verifiedCount: verified.length, probes };
+  const verified = probes.filter((p) => p && p.used);
+  return { out, verifiedCount: verified.length, probes: probes.filter(Boolean), listMeta: listed.ok ? listed.result : null };
+}
+async function shouldBuildVerifiedMapFromCurrentBase(signal) {
+  const listed = await invokeMapTool("list_metadata", { limit: 1 }, signal);
+  return !!(listed && listed.ok);
+}
+async function buildUnfVerifiedMap(sessionResult, signal) {
+  return buildDiscoveredVerifiedMap(sessionResult, signal);
 }
 async function writeFallbackConfigMap(sessionResult, signal) {
+  const built = await buildDiscoveredVerifiedMap(sessionResult, signal);
+  if ((built.verifiedCount || 0) > 0) return built.out;
   const name = String((sessionResult == null ? void 0 : sessionResult.configurationName) || "Unknown").trim();
   const syn = String((sessionResult == null ? void 0 : sessionResult.configurationSynonym) || "").trim();
   const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
@@ -16845,34 +16990,24 @@ updatedAt: ${today}
 
 # \u041A\u0430\u0440\u0442\u0430 \u0434\u0430\u043D\u043D\u044B\u0445
 
-\u0427\u0435\u0440\u043D\u043E\u0432\u0438\u043A \u043F\u043E\u0441\u043B\u0435 \u043D\u0435\u043F\u043E\u043B\u043D\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0447\u0435\u0441\u043A\u043E\u0439 \u0441\u0431\u043E\u0440\u043A\u0438. \u0423\u0442\u043E\u0447\u043D\u044F\u0439\u0442\u0435 \u043E\u0431\u044A\u0435\u043A\u0442\u044B \u0447\u0435\u0440\u0435\u0437 \`inspect_metadata\` \u0438 \`explore_data\`.
+\u0410\u0432\u0442\u043E\u0441\u0431\u043E\u0440\u043A\u0430 \u043D\u0435 \u043D\u0430\u0448\u043B\u0430 \u043E\u0431\u044A\u0435\u043A\u0442\u043E\u0432 \u0441 \u0434\u0430\u043D\u043D\u044B\u043C\u0438. \u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u0441\u043B\u0435 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438 \u0434\u0430\u043D\u043D\u044B\u0445 \u0438\u043B\u0438 \u0443\u0442\u043E\u0447\u043D\u0438\u0442\u0435 \u0444\u0438\u043B\u044C\u0442\u0440 \`list_metadata\` (\u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 \u0422\u041E\u0420\u041E).
 
 ## Topics
 
-### money \u2014 \u0414\u0435\u043D\u044C\u0433\u0438
-- note: \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u0414\u0435\u043D\u0435\u0436\u043D\u044B\u0435\u0421\u0440\u0435\u0434\u0441\u0442\u0432\u0430 (\u043F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C inspect_metadata)
-
-### inventory \u2014 \u0417\u0430\u043F\u0430\u0441\u044B
-- note: \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u0417\u0430\u043F\u0430\u0441\u044B
-
-### receivables \u2014 \u0414\u043E\u043B\u0433\u0438 \u043F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u0435\u0439
-- note: \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u0420\u0430\u0441\u0447\u0435\u0442\u044B\u0421\u041F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u044F\u043C\u0438
+### discovery \u2014 \u041E\u0431\u043D\u0430\u0440\u0443\u0436\u0435\u043D\u0438\u0435
+- note: \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u0441\u0431\u043E\u0440\u043A\u0443 \u043A\u0430\u0440\u0442\u044B
 
 ## Objects
-
-### \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u0417\u0430\u043F\u0430\u0441\u044B
-- used: no
-- topics: inventory
-- query: \`\u0412\u042B\u0411\u0420\u0410\u0422\u042C \u041F\u0415\u0420\u0412\u042B\u0415 1 \u2026 \u0418\u0417 \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u0417\u0430\u043F\u0430\u0441\u044B.\u041E\u0441\u0442\u0430\u0442\u043A\u0438\` \u2014 \u043F\u043E\u043B\u044F \u0438\u0437 inspect
 
 ## Flows
 
 | From | To | On | Effect |
 |------|-----|-----|--------|
-| \u2014 | \u2014 | \u2014 | \u0447\u0435\u0440\u043D\u043E\u0432\u0438\u043A |
+| \u2014 | \u2014 | \u2014 | \u043D\u0435\u0442 \u0434\u0430\u043D\u043D\u044B\u0445 |
 `;
   return invokeMapTool("fs_write", { path: CONFIG_MAP_PATH, content }, signal);
 }
+
 const MAP_BUILDER_SYSTEM_APPEND = `
 
 ## \u0416\u0451\u0441\u0442\u043A\u0438\u0435 \u043F\u0440\u0430\u0432\u0438\u043B\u0430 \u0441\u0431\u043E\u0440\u043A\u0438
