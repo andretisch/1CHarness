@@ -846,7 +846,7 @@
 	Если ДокументПоля = Неопределено Тогда
 		Возврат;
 	КонецЕсли;
-	Скрипт = "try{if(window.harnessDeliverResponse)window.harnessDeliverResponse(" + ОтветJSON + ");}catch(e){}";
+	Скрипт = "try{if(window.harnessDeliverInboundRaw)window.harnessDeliverInboundRaw(" + ОтветJSON + ");else if(window.harnessDeliverResponse)window.harnessDeliverResponse(" + ОтветJSON + ");}catch(e){}";
 	Попытка
 		ДокументПоля.parentWindow.execScript(Скрипт, "JavaScript");
 		Возврат;
@@ -2919,7 +2919,8 @@
 	СоздатьКаталог(Каталог);
 	ПутьЖурнала = Каталог + "/1c-harness-form.log";
 	Запись = Новый ЗаписьТекста(ПутьЖурнала, КодировкаТекста.UTF8, Символы.ПС, Не Сбросить);
-	Запись.ЗаписатьСтроку(Формат(ТекущаяДатаСеанса(), "ДЛФ=DT") + " | " + Текст);
+	// ТекущаяДатаСеанса недоступна в тонком клиенте; журнал пишет время клиента.
+	Запись.ЗаписатьСтроку(Формат(ТекущаяДата(), "ДЛФ=DT") + " | " + Текст);
 	Запись.Закрыть();
 КонецПроцедуры
 

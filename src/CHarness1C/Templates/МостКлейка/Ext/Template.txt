@@ -22,11 +22,6 @@ function harnessFlushOutbound(){
   if(!out)return;
   try{out.value=JSON.stringify(window.__harnessOutQ||[]);}catch(e){}
 }
-if(!window.__harnessOutFlushTimer){
-  window.__harnessOutFlushTimer=setInterval(function(){
-    if(window.__harnessOutQ&&window.__harnessOutQ.length)harnessFlushOutbound();
-  },400);
-}
 function harnessEnqueueBridgePacket(payload){
   var obj=payload;
   if(typeof payload==="string"){
@@ -52,7 +47,7 @@ function harnessDropBridgePacket(id){
 function harnessAckBridgeId(id){
   if(!id)return;
   if(!window.__harnessAckQ)window.__harnessAckQ=[];
-  window.__harnessAckQ.push(id);
+  if(window.__harnessAckQ.indexOf(id)<0)window.__harnessAckQ.push(id);
   var ack=document.getElementById("harness-1c-ack");
   if(ack){try{ack.value=JSON.stringify(window.__harnessAckQ);}catch(e){}}
   harnessDropBridgePacket(id);
@@ -88,6 +83,8 @@ function harnessDeliverInboundRaw(raw){
     if(item.id)harnessAckBridgeId(item.id);
   }
 }
+window.harnessEnqueueBridgePacket=harnessEnqueueBridgePacket;
+window.harnessDeliverInboundRaw=harnessDeliverInboundRaw;
 function postTool(tool,args){
   try{
     var id="es5-"+Date.now()+"-"+Math.random().toString(36).slice(2,6);
