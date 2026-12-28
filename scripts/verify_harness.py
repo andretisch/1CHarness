@@ -113,6 +113,8 @@ def main() -> None:
     for name, body in (("СтраницаСкрипт", script_text), ("МостКлейка", glue_maket)):
         if 'id="onboardingCustomBase"' not in body:
             raise SystemExit(f"FAIL: {name} wizard missing onboardingCustomBase URL field")
+    if script_text.count('setSendButtonMode("stop")') != 1 or "function beginComposerTurn" not in script_text:
+        raise SystemExit("FAIL: busy composer state must be entered only through beginComposerTurn")
     if "function showSessionDialog" not in script_text:
         raise SystemExit("FAIL: СтраницаСкрипт missing in-page showSessionDialog")
 

@@ -13219,7 +13219,9 @@ async function executeToolCall(tc) {
   }
   const slowTools = /* @__PURE__ */ new Set(["report_compose", "report_describe"]);
   const timeoutMs = slowTools.has(fn2.name) ? 12e4 : void 0;
-  return invoke1cTool(fn2.name, args, timeoutMs ? { timeoutMs } : {});
+  const out = await invoke1cTool(fn2.name, args, timeoutMs ? { timeoutMs } : {});
+  if (fn2.name === "fs_write" && out.ok && args && args.path === CONFIG_MAP_PATH) invalidateConfigMapCache();
+  return out;
 }
 function compactRowForTrace(row) {
   const out = {};
@@ -13776,14 +13778,18 @@ const UNF_REGISTER_CANDIDATES = [
 function isUnfLikeConfiguration(configurationName) {
   return /Небольшой|УправлениеНебольшой|УНФ/i.test(String(configurationName || ""));
 }
-async function currentBaseHasMetadata(fullName) {
-  const meta = await invoke1cTool("inspect_metadata", { name: fullName });
+function invokeMapTool(tool, args, signal) {
+  if (signal && signal.aborted) return Promise.reject(createAbortError());
+  return raceAbort(invoke1cTool(tool, args), signal);
+}
+async function currentBaseHasMetadata(fullName, signal) {
+  const meta = await invokeMapTool("inspect_metadata", { name: fullName }, signal);
   return !!(meta && meta.ok);
 }
-async function shouldBuildVerifiedMapFromCurrentBase() {
+async function shouldBuildVerifiedMapFromCurrentBase(signal) {
   const names = UNF_REGISTER_CANDIDATES.map((c) => c.name);
   for (const name of names) {
-    if (await currentBaseHasMetadata(name)) return true;
+    if (await currentBaseHasMetadata(name, signal)) return true;
   }
   return false;
 }
@@ -13797,8 +13803,8 @@ function pickProbeField(resourceNames) {
   }
   return resourceNames[0] || "";
 }
-async function probeRegisterForMap(fullName) {
-  const meta = await invoke1cTool("inspect_metadata", { name: fullName });
+async function probeRegisterForMap(fullName, signal) {
+  const meta = await invokeMapTool("inspect_metadata", { name: fullName }, signal);
   if (!meta.ok) return null;
   const resources = resourceNamesFromInspect(meta.result);
   const field = pickProbeField(resources);
@@ -13813,7 +13819,7 @@ async function probeRegisterForMap(fullName) {
     `\u0412\u042B\u0411\u0420\u0410\u0422\u042C \u041F\u0415\u0420\u0412\u042B\u0415 1 ${field} \u0418\u0417 ${fullName}`
   ];
   for (const query of candidates) {
-    const rq = await invoke1cTool("run_query", { query, limit: 1 });
+    const rq = await invokeMapTool("run_query", { query, limit: 1 }, signal);
     if (rq.ok) return { fullName, used: true, query, inspect: meta.result };
   }
   return { fullName, used: false, query: candidates[0], inspect: meta.result };
@@ -13876,17 +13882,17 @@ updatedAt: ${today}
 
 ${body}`;
 }
-async function buildUnfVerifiedMap(sessionResult) {
+async function buildUnfVerifiedMap(sessionResult, signal) {
   const probes = [];
   for (const cand of UNF_REGISTER_CANDIDATES) {
-    probes.push(await probeRegisterForMap(cand.name));
+    probes.push(await probeRegisterForMap(cand.name, signal));
   }
   const verified = probes.filter((p) => p && p.used);
   const content = formatVerifiedUnfMapMarkdown(sessionResult, probes.filter(Boolean));
-  const out = await invoke1cTool("fs_write", { path: CONFIG_MAP_PATH, content });
+  const out = await invokeMapTool("fs_write", { path: CONFIG_MAP_PATH, content }, signal);
   return { out, verifiedCount: verified.length, probes };
 }
-async function writeFallbackConfigMap(sessionResult) {
+async function writeFallbackConfigMap(sessionResult, signal) {
   const name = String((sessionResult == null ? void 0 : sessionResult.configurationName) || "Unknown").trim();
   const syn = String((sessionResult == null ? void 0 : sessionResult.configurationSynonym) || "").trim();
   const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
@@ -13925,7 +13931,7 @@ updatedAt: ${today}
 |------|-----|-----|--------|
 | \u2014 | \u2014 | \u2014 | \u0447\u0435\u0440\u043D\u043E\u0432\u0438\u043A |
 `;
-  return invoke1cTool("fs_write", { path: CONFIG_MAP_PATH, content });
+  return invokeMapTool("fs_write", { path: CONFIG_MAP_PATH, content }, signal);
 }
 const MAP_BUILDER_SYSTEM_APPEND = `
 
@@ -13938,8 +13944,10 @@ const MAP_BUILDER_SYSTEM_APPEND = `
 5. \u0415\u0441\u043B\u0438 \u0448\u0430\u0433\u043E\u0432 \u043C\u0430\u043B\u043E \u2014 \u0437\u0430\u043F\u0438\u0448\u0438 \u043A\u0430\u0440\u0442\u0443 \u0441 \u0447\u0430\u0441\u0442\u044C\u044E \u043E\u0431\u044A\u0435\u043A\u0442\u043E\u0432 (\`used: no\` \u0434\u043B\u044F \u043D\u0435\u043F\u0440\u043E\u0432\u0435\u0440\u0435\u043D\u043D\u044B\u0445), \u043D\u043E **\u0444\u0430\u0439\u043B \u0434\u043E\u043B\u0436\u0435\u043D \u0431\u044B\u0442\u044C \u0437\u0430\u043F\u0438\u0441\u0430\u043D**.`;
 async function runMapBuilderSubagent(opts = {}) {
   var _a;
-  const skill = await invoke1cTool("fs_read", { path: "skills/config-map.md" });
-  const session = await invoke1cTool("session_now", {});
+  const signal = opts.signal;
+  const checkMap = () => raceAbort(ensureConfigMap({ force: true }), signal);
+  const skill = await invokeMapTool("fs_read", { path: "skills/config-map.md" }, signal);
+  const session = await invokeMapTool("session_now", {}, signal);
   const cfgName = session.ok ? session.result.configurationName : "";
   const cfgSyn = session.ok ? session.result.configurationSynonym : "";
   let system = skill.ok ? skill.result.content : "\u041F\u043E\u0441\u0442\u0440\u043E\u0439 data/map.md \u0434\u043B\u044F \u043A\u043E\u043D\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u0438 1\u0421.";
@@ -13968,7 +13976,7 @@ configurationSynonym: ${cfgSyn}
       onToolEvent: opts.onToolEvent
     });
     invalidateConfigMapCache();
-    let check = await ensureConfigMap({ force: true });
+    let check = await checkMap();
     if (check.status !== "ok") {
       turn = await runAgentTurn({
         messages: [
@@ -13987,22 +13995,22 @@ configurationSynonym: ${cfgSyn}
         onToolEvent: opts.onToolEvent
       });
       invalidateConfigMapCache();
-      check = await ensureConfigMap({ force: true });
+      check = await checkMap();
     }
     if (check.status !== "ok") {
-      if (await shouldBuildVerifiedMapFromCurrentBase()) {
-        await buildUnfVerifiedMap(session.ok ? session.result : {});
+      if (await shouldBuildVerifiedMapFromCurrentBase(signal)) {
+        await buildUnfVerifiedMap(session.ok ? session.result : {}, signal);
       } else {
-        await writeFallbackConfigMap(session.ok ? session.result : {});
+        await writeFallbackConfigMap(session.ok ? session.result : {}, signal);
       }
       invalidateConfigMapCache();
-      check = await ensureConfigMap({ force: true });
-    } else if (await shouldBuildVerifiedMapFromCurrentBase()) {
+      check = await checkMap();
+    } else if (await shouldBuildVerifiedMapFromCurrentBase(signal)) {
       const usedCount = countUsedObjectsInMapBody(((_a = check.map) == null ? void 0 : _a.body) || "");
       if (usedCount === 0) {
-        await buildUnfVerifiedMap(session.ok ? session.result : {});
+        await buildUnfVerifiedMap(session.ok ? session.result : {}, signal);
         invalidateConfigMapCache();
-        check = await ensureConfigMap({ force: true });
+        check = await checkMap();
       }
     }
     const ok = check.status === "ok";
@@ -14017,14 +14025,15 @@ configurationSynonym: ${cfgSyn}
       error: ok ? void 0 : check.message || "\u041A\u0430\u0440\u0442\u0430 \u043F\u043E\u0441\u043B\u0435 \u0441\u0431\u043E\u0440\u043A\u0438 \u043D\u0435 \u043F\u0440\u043E\u0448\u043B\u0430 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0443"
     };
   } catch (e) {
+    if (signal && signal.aborted) throw createAbortError();
     try {
-      if (await shouldBuildVerifiedMapFromCurrentBase()) {
-        await buildUnfVerifiedMap(session.ok ? session.result : {});
+      if (await shouldBuildVerifiedMapFromCurrentBase(signal)) {
+        await buildUnfVerifiedMap(session.ok ? session.result : {}, signal);
       } else {
-        await writeFallbackConfigMap(session.ok ? session.result : {});
+        await writeFallbackConfigMap(session.ok ? session.result : {}, signal);
       }
       invalidateConfigMapCache();
-      const check = await ensureConfigMap({ force: true });
+      const check = await checkMap();
       if (check.status === "ok") {
         return {
           ok: true,
@@ -14037,6 +14046,7 @@ configurationSynonym: ${cfgSyn}
         };
       }
     } catch {
+      if (signal && signal.aborted) throw createAbortError();
     }
     return { ok: false, error: formatLlmClientError(e) };
   }
@@ -14984,6 +14994,7 @@ function seedDemoSessionsIfNeeded() {
 function openSessionSilently(sessionId) {
   try {
     const historyJson = localStorage.getItem(`${SESSION_DATA_PREFIX}${sessionId}`);
+    if (currentAbortController) currentAbortController.abort();
     chatHistory = JSON.parse(historyJson) || [];
     messageCounter = chatHistory.length;
     currentSessionId = sessionId;
@@ -15430,11 +15441,10 @@ function clearStagedFiles() {
 }
 async function handleSendPrompt1C(promptText, fullUserContent) {
   var _a, _b;
-  setSendButtonMode("stop");
-  elements.chatInput.disabled = true;
-  if (currentAbortController) currentAbortController.abort();
-  currentAbortController = new AbortController();
+  const controller = beginComposerTurn();
   const userMessage = { role: "user", content: fullUserContent, id: `msg-${messageCounter++}` };
+  const modelMessage = { role: "model", content: "", id: `msg-${messageCounter++}` };
+  try {
   chatHistory.push(userMessage);
   persistCurrentSession();
   renderChatHistory();
@@ -15442,7 +15452,6 @@ async function handleSendPrompt1C(promptText, fullUserContent) {
   autoResizeTextarea(elements.chatInput);
   clearStagedFiles();
   showLoading(true, "1\u0421\u2026");
-  const modelMessage = { role: "model", content: "", id: `msg-${messageCounter++}` };
   chatHistory.push(modelMessage);
   renderChatHistory();
   const envelope = {
@@ -15453,9 +15462,8 @@ async function handleSendPrompt1C(promptText, fullUserContent) {
     }))
   };
   harnessPostToHost(envelope);
-  try {
-    const hostData = await waitHarnessHostResponse(12e3);
-    if (currentAbortController == null ? void 0 : currentAbortController.signal.aborted) throw new DOMException("Aborted", "AbortError");
+    const hostData = await waitComposerTurn(waitHarnessHostResponse(12e3), controller);
+    if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError");
     if (hostData && (hostData.content || hostData.text)) {
       modelMessage.content = hostData.content || hostData.text;
     } else if (hostData && hostData.error) {
@@ -15487,7 +15495,7 @@ async function handleSendPrompt1C(promptText, fullUserContent) {
     try {
       updateModelBubbleContent(modelMessage.id, modelMessage.content, false);
     } finally {
-      finishComposerTurn();
+      finishComposerTurn(controller);
     }
   }
 }
@@ -15520,13 +15528,76 @@ function createTurnAbortController() {
     }
   };
 }
-function finishComposerTurn() {
+// Every busy flow (chat turn, map build) enters through beginComposerTurn and leaves through finishComposerTurn.
+function beginComposerTurn() {
+  if (currentAbortController) currentAbortController.abort();
+  const controller = createTurnAbortController();
+  currentAbortController = controller;
+  composerTurnStartedAt = Date.now();
+  setSendButtonMode("stop");
+  elements.sendButton.disabled = false;
+  elements.chatInput.disabled = true;
+  syncMapOfferButtons();
+  return controller;
+}
+function syncMapOfferButtons() {
+  const buttons = elements.chatContainer.querySelectorAll("[data-harness-action]");
+  for (let i = 0; i < buttons.length; i++) buttons[i].disabled = !!currentAbortController;
+}
+function waitComposerTurn(promise, controller) {
+  const signal = controller.signal;
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      const err = new Error("Aborted");
+      err.name = "AbortError";
+      reject(err);
+    };
+    if (signal.aborted) {
+      Promise.resolve(promise).catch(() => {});
+      onAbort();
+      return;
+    }
+    signal.addEventListener("abort", onAbort);
+    Promise.resolve(promise).then((value) => {
+      signal.removeEventListener("abort", onAbort);
+      resolve(value);
+    }, (err) => {
+      signal.removeEventListener("abort", onAbort);
+      reject(err);
+    });
+  });
+}
+function finishComposerTurn(controller) {
+  if (controller && currentAbortController && currentAbortController !== controller) return;
   currentAbortController = null;
-  resetButtonToSendState();
-  showLoading(false);
-  elements.chatInput.disabled = !!onboardingActive;
-  updateSendButtonState();
-  if (!onboardingActive) elements.chatInput.focus();
+  const steps = [
+    () => resetButtonToSendState(),
+    () => {
+      if (elements.headerStatus && elements.headerStatus.querySelector(".kb-status-spinner")) paintHeaderStatus("", "", false);
+    },
+    () => {
+      elements.chatInput.disabled = !!onboardingActive;
+    },
+    () => updateSendButtonState(),
+    () => syncMapOfferButtons(),
+    () => {
+      if (!onboardingActive) elements.chatInput.focus();
+    }
+  ];
+  for (const step of steps) {
+    try {
+      step();
+    } catch (e) {
+      if (window.console) console.error(e);
+    }
+  }
+}
+function renderChatHistorySafe() {
+  try {
+    renderChatHistory();
+  } catch (e) {
+    if (window.console) console.error(e);
+  }
 }
 function persistCurrentSessionSafe() {
   try {
@@ -15536,13 +15607,7 @@ function persistCurrentSessionSafe() {
   }
 }
 async function handleSendPromptAgent(promptText, fullUserContent) {
-  setSendButtonMode("stop");
-  elements.sendButton.disabled = false;
-  elements.chatInput.disabled = true;
-  if (currentAbortController) currentAbortController.abort();
-  const controller = createTurnAbortController();
-  currentAbortController = controller;
-  composerTurnStartedAt = Date.now();
+  const controller = beginComposerTurn();
   const history = chatHistory;
   const userMessage = { role: "user", content: fullUserContent, id: nextMessageId() };
   history.push(userMessage);
@@ -15558,18 +15623,18 @@ async function handleSendPromptAgent(promptText, fullUserContent) {
     renderChatHistory();
     const toolNotes = [];
     const temperature = parseFloat(elements.temperature.value);
-    const result = await window.HarnessAgent.runHarnessAgentTurn({
+    const result = await waitComposerTurn(window.HarnessAgent.runHarnessAgentTurn({
       turnMessages: chatHistoryToOpenAiTurn(true),
       signal: controller.signal,
       temperature: Number.isFinite(temperature) ? temperature : 0.4,
       onToolEvent(ev) {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || currentAbortController !== controller) return;
         if (ev.phase === "start") showLoading(true, `1\u0421: ${ev.name}\u2026`);
         if (ev.phase === "end" && ev.ok === false && ev.error) {
           toolNotes.push(`**${ev.name}:** ${ev.error}`);
         }
       }
-    });
+    }), controller);
     if (controller.signal.aborted) {
       const aborted = new Error("Aborted");
       aborted.name = "AbortError";
@@ -15627,25 +15692,22 @@ _\u041F\u0435\u0440\u0435\u0434 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u043E
         if (window.console) console.error(e);
       }
     }
-    if (currentAbortController === controller) finishComposerTurn();
+    finishComposerTurn(controller);
   }
 }
 async function handleSendPrompt() {
   var _a;
-  setSendButtonMode("stop");
-  elements.chatInput.disabled = true;
+  if (currentAbortController || onboardingActive) return;
   let promptText = elements.chatInput.value.trim();
   if (!promptText && stagedFiles.length === 0) {
     showStatus("\u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u043D\u0435 \u043C\u043E\u0436\u0435\u0442 \u0431\u044B\u0442\u044C \u043F\u0443\u0441\u0442\u044B\u043C.", "warning");
-    resetButtonToSendState();
-    elements.chatInput.disabled = false;
+    finishComposerTurn();
     return;
   }
   const filesWithError = stagedFiles.filter((f) => f.error);
   if (filesWithError.length > 0) {
     showStatus(`\u041E\u0448\u0438\u0431\u043A\u0430 \u0447\u0442\u0435\u043D\u0438\u044F \u0444\u0430\u0439\u043B\u043E\u0432: ${filesWithError.map((f) => f.name).join(", ")}`, "danger");
-    resetButtonToSendState();
-    elements.chatInput.disabled = false;
+    finishComposerTurn();
     return;
   }
   let fileInfoForPrompt = "";
@@ -15672,25 +15734,36 @@ ${fileData.content}
     fileInfoForPrompt += "\nUser Message:\n";
   }
   const fullUserContent = fileInfoForPrompt + promptText;
-  if ((_a = window.HarnessAgent) == null ? void 0 : _a.runHarnessAgentTurn) {
-    await handleSendPromptAgent(promptText, fullUserContent);
-    return;
-  }
-  if (harnessBackendEnabled()) {
-    await handleSendPrompt1C(promptText, fullUserContent);
+  const agentReady = (_a = window.HarnessAgent) == null ? void 0 : _a.runHarnessAgentTurn;
+  if (agentReady || harnessBackendEnabled()) {
+    const turn = agentReady ? handleSendPromptAgent(promptText, fullUserContent) : handleSendPrompt1C(promptText, fullUserContent);
+    const controller = currentAbortController;
+    try {
+      await turn;
+    } catch (e) {
+      if (window.console) console.error(e);
+      if (controller && currentAbortController === controller) finishComposerTurn(controller);
+    }
     return;
   }
   showStatus("\u0410\u0433\u0435\u043D\u0442 \u043D\u0435 \u0437\u0430\u0433\u0440\u0443\u0436\u0435\u043D.", "danger");
-  resetButtonToSendState();
-  elements.chatInput.disabled = false;
+  finishComposerTurn();
 }
 function handleStopGeneration() {
-  if (currentAbortController) {
-    showLoading(true, "\u041E\u0441\u0442\u0430\u043D\u0430\u0432\u043B\u0438\u0432\u0430\u044E\u2026");
-    currentAbortController.abort();
-  } else {
+  const controller = currentAbortController;
+  if (!controller) {
     finishComposerTurn();
+    return;
   }
+  showLoading(true, "\u041E\u0441\u0442\u0430\u043D\u0430\u0432\u043B\u0438\u0432\u0430\u044E\u2026");
+  try {
+    controller.abort();
+  } catch (e) {
+    if (window.console) console.error(e);
+  }
+  setTimeout(() => {
+    if (currentAbortController === controller) finishComposerTurn(controller);
+  }, 1500);
 }
 function resetButtonToSendState() {
   setSendButtonMode("send");
@@ -15740,8 +15813,15 @@ async function offerMapBuildIfNeeded() {
   if (!harnessAgentMode() || typeof isReal1CBridge !== "function" || !isReal1CBridge()) return;
   if (!((_a = window.HarnessAgent) == null ? void 0 : _a.ensureConfigMap)) return;
   (_c = (_b = window.HarnessAgent).invalidateConfigMapCache) == null ? void 0 : _c.call(_b);
-  const mapState = await window.HarnessAgent.ensureConfigMap();
-  if (mapState.status === "ok") return;
+  const history = chatHistory;
+  let mapState;
+  try {
+    mapState = await window.HarnessAgent.ensureConfigMap();
+  } catch (e) {
+    if (window.console) console.error(e);
+    return;
+  }
+  if (mapState.status === "ok" || chatHistory !== history) return;
   const mapName = (_e = (_d = mapState.map) == null ? void 0 : _d.configuration) == null ? void 0 : _e.name;
   const reason = mapState.status === "mismatch" ? `\u041A\u0430\u0440\u0442\u0430 \u043E\u043F\u0438\u0441\u044B\u0432\u0430\u0435\u0442 **${mapName || "\u0434\u0440\u0443\u0433\u0443\u044E"}** \u043A\u043E\u043D\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u044E, \u0432 \u0441\u0435\u0430\u043D\u0441\u0435 **${mapState.sessionConfiguration || "?"}**.` : "\u041D\u0435\u0442 \u0430\u043A\u0442\u0443\u0430\u043B\u044C\u043D\u043E\u0439 \u043A\u0430\u0440\u0442\u044B **data/map.md** (\u0444\u0430\u0439\u043B \u043E\u0442\u0441\u0443\u0442\u0441\u0442\u0432\u0443\u0435\u0442 \u0438\u043B\u0438 \u043F\u043E\u0432\u0440\u0435\u0436\u0434\u0451\u043D).";
   chatHistory.push({
@@ -15757,44 +15837,65 @@ async function offerMapBuildIfNeeded() {
 }
 async function handleMapBuildYes() {
   var _a, _b, _c;
-  if (mapBuildRunning) return;
+  if (mapBuildRunning || onboardingActive || currentAbortController) return;
   const offer = findMapBuildOfferMessage();
   if (!offer || !((_a = window.HarnessAgent) == null ? void 0 : _a.runMapBuilderSubagent)) return;
+  const history = chatHistory;
   mapBuildRunning = true;
-  offer.harnessInteractive.phase = "building";
-  renderChatHistory();
-  elements.chatInput.disabled = true;
-  showLoading(true, "\u0421\u0431\u043E\u0440\u043A\u0430 \u043A\u0430\u0440\u0442\u044B\u2026");
+  const controller = beginComposerTurn();
+  let ok = false;
+  let reply = "";
   try {
-    const result = await window.HarnessAgent.runMapBuilderSubagent({
+    offer.harnessInteractive.phase = "building";
+    renderChatHistorySafe();
+    showLoading(true, "\u0421\u0431\u043E\u0440\u043A\u0430 \u043A\u0430\u0440\u0442\u044B\u2026");
+    const result = await waitComposerTurn(window.HarnessAgent.runMapBuilderSubagent({
+      signal: controller.signal,
       onToolEvent(ev) {
+        if (controller.signal.aborted || currentAbortController !== controller) return;
         if (ev.phase === "start" && ev.name) showLoading(true, `\u041A\u0430\u0440\u0442\u0430: ${ev.name}\u2026`);
       }
-    });
-    offer.harnessInteractive.phase = result.ok ? "done" : "failed";
-    const reply = result.ok ? ((_b = result.result) == null ? void 0 : _b.summary) || ((_c = result.result) == null ? void 0 : _c.mapMessage) || "\u041A\u0430\u0440\u0442\u0430 data/map.md \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0430." : `\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u0441\u0442\u0440\u043E\u0438\u0442\u044C \u043A\u0430\u0440\u0442\u0443: ${result.error || "\u043E\u0448\u0438\u0431\u043A\u0430"}`;
-    chatHistory.push({
-      role: "model",
-      content: reply,
-      id: nextMessageId()
-    });
-    persistCurrentSession();
-    renderChatHistory();
-    showStatus(result.ok ? "\u041A\u0430\u0440\u0442\u0430 data/map.md \u0433\u043E\u0442\u043E\u0432\u0430." : "\u041E\u0448\u0438\u0431\u043A\u0430 \u0441\u0431\u043E\u0440\u043A\u0438 \u043A\u0430\u0440\u0442\u044B.", result.ok ? "success" : "danger");
+    }), controller);
+    ok = !!(result && result.ok);
+    reply = ok ? ((_b = result.result) == null ? void 0 : _b.summary) || ((_c = result.result) == null ? void 0 : _c.mapMessage) || "\u041A\u0430\u0440\u0442\u0430 data/map.md \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0430." : `\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u0441\u0442\u0440\u043E\u0438\u0442\u044C \u043A\u0430\u0440\u0442\u0443: ${(result && result.error) || "\u043E\u0448\u0438\u0431\u043A\u0430"}`;
+  } catch (error) {
+    reply = `\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u0441\u0442\u0440\u043E\u0438\u0442\u044C \u043A\u0430\u0440\u0442\u0443: ${(error && error.message) || "\u043E\u0448\u0438\u0431\u043A\u0430"}`;
   } finally {
     mapBuildRunning = false;
-    showLoading(false);
-    elements.chatInput.disabled = false;
-    elements.chatInput.focus();
+    const stopped = controller.signal.aborted;
+    try {
+      if (stopped) {
+        offer.harnessInteractive.phase = "offer";
+      } else {
+        offer.harnessInteractive.phase = ok ? "done" : "failed";
+        history.push({
+          role: "model",
+          content: String(reply),
+          id: nextMessageId()
+        });
+      }
+      if (chatHistory === history) {
+        persistCurrentSessionSafe();
+        renderChatHistorySafe();
+        if (stopped) showStatus("\u0421\u0431\u043E\u0440\u043A\u0430 \u043A\u0430\u0440\u0442\u044B \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0430.", "info");
+        else showStatus(ok ? "\u041A\u0430\u0440\u0442\u0430 data/map.md \u0433\u043E\u0442\u043E\u0432\u0430." : "\u041E\u0448\u0438\u0431\u043A\u0430 \u0441\u0431\u043E\u0440\u043A\u0438 \u043A\u0430\u0440\u0442\u044B.", ok ? "success" : "danger");
+      }
+    } catch (e) {
+      if (window.console) console.error(e);
+    } finally {
+      finishComposerTurn(controller);
+    }
   }
 }
 function handleMapBuildNo() {
+  if (currentAbortController) return;
   const offer = findMapBuildOfferMessage();
   if (!offer) return;
   offer.harnessInteractive.phase = "declined";
   offer.content += "\n\n\u0425\u043E\u0440\u043E\u0448\u043E. \u041A\u0430\u0440\u0442\u0443 \u043C\u043E\u0436\u043D\u043E \u043F\u043E\u0441\u0442\u0440\u043E\u0438\u0442\u044C \u043F\u043E\u0437\u0436\u0435 \u0447\u0435\u0440\u0435\u0437 \xAB\u041D\u043E\u0432\u044B\u0439 \u0434\u0438\u0430\u043B\u043E\u0433\xBB \u0438\u043B\u0438 \u043F\u043E\u043F\u0440\u043E\u0441\u0438\u0432 \u043E\u0431\u043D\u043E\u0432\u0438\u0442\u044C `data/map.md`.";
-  persistCurrentSession();
-  renderChatHistory();
+  persistCurrentSessionSafe();
+  renderChatHistorySafe();
+  if (!currentAbortController) finishComposerTurn();
 }
 function createMessageElement(message) {
   var _a;
@@ -15812,6 +15913,7 @@ function createMessageElement(message) {
     if (((_a = message.harnessInteractive) == null ? void 0 : _a.type) === "mapBuild") {
       const actions = document.createElement("div");
       actions.className = "kb-map-build-actions";
+      if (message.harnessInteractive.phase === "building" && !mapBuildRunning) message.harnessInteractive.phase = "offer";
       const phase = message.harnessInteractive.phase;
       if (phase === "offer") {
         actions.innerHTML = '<button type="button" class="btn btn-primary btn-sm" data-harness-action="map-build-yes">\u0414\u0430</button><button type="button" class="btn btn-outline-secondary btn-sm" data-harness-action="map-build-no">\u041D\u0435\u0442</button>';
@@ -15848,6 +15950,7 @@ function renderChatHistory() {
   if (keepWizard) {
     elements.chatContainer.prepend(keepWizard);
   }
+  syncMapOfferButtons();
   updateComposeContext();
 }
 function nextMessageId() {
@@ -16188,6 +16291,7 @@ async function handleLoadSession(sessionId) {
   }
   try {
     const historyJson = localStorage.getItem(`${SESSION_DATA_PREFIX}${sessionId}`);
+    if (currentAbortController) currentAbortController.abort();
     chatHistory = JSON.parse(historyJson) || [];
     messageCounter = chatHistory.length;
     currentSessionId = sessionId;
