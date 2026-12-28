@@ -121,6 +121,7 @@ def main() -> None:
         'fn("list_metadata"',
         "buildDiscoveredVerifiedMap",
         "async function collectMapProbeCandidates",
+        "function compareMapProbeCandidates",
     ):
         if needle not in script_text:
             raise SystemExit(f"FAIL: СтраницаСкрипт missing map discovery hook {needle!r}")
