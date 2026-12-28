@@ -20,6 +20,21 @@
     return out;
   });
 })();
+function harnessNormalizeUnicode(text) {
+  var s = text == null ? "" : String(text);
+  try {
+    if (typeof s.normalize === "function") return s.normalize("NFC");
+  } catch (e) {}
+  return s;
+}
+function harnessTruncateByCodePoints(text, maxLen) {
+  var s = harnessNormalizeUnicode(text);
+  var max = Math.max(0, Number(maxLen) || 0);
+  if (!max || s.length <= max) return s;
+  var units = s.match(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[^\uD800-\uDFFF]/g);
+  if (!units || units.length <= max) return s;
+  return units.slice(0, max - 1).join("") + "\u2026";
+}
 /**
  * marked v15.0.12 - a markdown parser
  * Copyright (c) 2011-2025, Christopher Jeffrey. (MIT Licensed)
@@ -15656,7 +15671,7 @@ _\u041F\u0435\u0440\u0435\u0434 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u043E
 
 <figure class="h-chart-wrap">${title}<canvas class="h-chart" data-harness-chart='${payload}'></canvas></figure>`;
     }
-    modelMessage.content = content;
+    modelMessage.content = harnessNormalizeUnicode(content);
     if (chatHistory === history) {
       showStatus("\u041E\u0442\u0432\u0435\u0442 \u043F\u043E\u043B\u0443\u0447\u0435\u043D.", "success");
       persistCurrentSessionSafe();
@@ -15698,7 +15713,7 @@ _\u041F\u0435\u0440\u0435\u0434 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u043E
 async function handleSendPrompt() {
   var _a;
   if (currentAbortController || onboardingActive) return;
-  let promptText = elements.chatInput.value.trim();
+  let promptText = harnessNormalizeUnicode(elements.chatInput.value.trim());
   if (!promptText && stagedFiles.length === 0) {
     showStatus("\u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u043D\u0435 \u043C\u043E\u0436\u0435\u0442 \u0431\u044B\u0442\u044C \u043F\u0443\u0441\u0442\u044B\u043C.", "warning");
     finishComposerTurn();
@@ -15733,7 +15748,7 @@ ${fileData.content}
     });
     fileInfoForPrompt += "\nUser Message:\n";
   }
-  const fullUserContent = fileInfoForPrompt + promptText;
+  const fullUserContent = harnessNormalizeUnicode(fileInfoForPrompt + promptText);
   const agentReady = (_a = window.HarnessAgent) == null ? void 0 : _a.runHarnessAgentTurn;
   if (agentReady || harnessBackendEnabled()) {
     const turn = agentReady ? handleSendPromptAgent(promptText, fullUserContent) : handleSendPrompt1C(promptText, fullUserContent);
@@ -15933,7 +15948,7 @@ function createMessageElement(message) {
       initHarnessCharts(bodyElement);
     });
   } else if (message.role === "user") {
-    bodyElement.textContent = message.content;
+    bodyElement.textContent = harnessNormalizeUnicode(message.content);
   }
   return messageWrapper;
 }
@@ -16018,7 +16033,8 @@ function handleDownloadCodeClick(button) {
   URL.revokeObjectURL(url);
 }
 function escapeHtml(unsafe) {
-  return unsafe.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+  var s = harnessNormalizeUnicode(unsafe);
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
 }
 function harnessIn1cBackend() {
   return window.__1CHarnessBackend === true || new URLSearchParams(window.location.search).get("backend") === "1c";
@@ -16037,7 +16053,7 @@ async function openE1cNavigationLink(url) {
 }
 function formatModelBubbleHtml(content, isStreamingUpdate) {
   if (content && String(content).trim()) {
-    const text = String(content);
+    const text = harnessNormalizeUnicode(content);
     try {
       return marked.parse(text);
     } catch (e) {
@@ -16094,7 +16110,7 @@ function deriveSessionTitle() {
   let text = String(userMsg.content || "");
   text = text.replace(/^Attached Files:[\s\S]*?User Message:\n/m, "").trim();
   text = text.split("\n")[0].trim();
-  if (text.length > 42) text = `${text.slice(0, 41)}\u2026`;
+  if (text.length > 42) text = harnessTruncateByCodePoints(text, 42);
   return text || `${DEFAULT_SESSION_NAME} ${(/* @__PURE__ */ new Date()).toLocaleString("ru-RU")}`;
 }
 function persistCurrentSession() {

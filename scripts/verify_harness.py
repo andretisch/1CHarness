@@ -117,6 +117,19 @@ def main() -> None:
         raise SystemExit("FAIL: busy composer state must be entered only through beginComposerTurn")
     if "function showSessionDialog" not in script_text:
         raise SystemExit("FAIL: СтраницаСкрипт missing in-page showSessionDialog")
+    styles_maket = (templates / "СтраницаСтили" / "Ext" / "Template.txt").read_text(
+        encoding="utf-8"
+    )
+    if "--harness-emoji-fonts" not in styles_maket or "Segoe UI Emoji" not in styles_maket:
+        raise SystemExit("FAIL: СтраницаСтили missing emoji font stack")
+    if "function harnessNormalizeUnicode" not in script_text:
+        raise SystemExit("FAIL: СтраницаСкрипт missing harnessNormalizeUnicode")
+    if "function harnessNormalizeUnicodeEs5" not in glue_maket:
+        raise SystemExit("FAIL: МостКлейка missing harnessNormalizeUnicodeEs5")
+    emoji_probe = "👍🙂📦"
+    roundtrip = json.loads(json.dumps({"text": emoji_probe}, ensure_ascii=False))
+    if roundtrip["text"] != emoji_probe:
+        raise SystemExit("FAIL: emoji JSON round-trip broken")
 
     # Optional local runtime workspace (gitignored): refuse accidental secrets in tree.
     local_cfg = ROOT / "workspace" / "config.json"

@@ -51,11 +51,17 @@ html {
   height: 100%;
 }
 
+:root {
+  --harness-emoji-fonts: "Segoe UI Emoji", "Segoe UI Symbol", "Apple Color Emoji",
+    "Noto Color Emoji", emoji;
+}
+
 body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  font-family: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif,
+    var(--harness-emoji-fonts);
   background: var(--bg-page);
   background-image: radial-gradient(
     ellipse 120% 80% at 50% -20%,
@@ -847,14 +853,17 @@ body {
   padding: 0.65rem 0.9rem;
   border-radius: 10px;
   white-space: normal;
-  word-break: break-word;
+  overflow-wrap: anywhere;
+  word-break: normal;
   font-size: 0.95rem;
   line-height: 1.5;
+  font-family: inherit;
   box-shadow: 0 2px 10px rgba(0, 51, 102, 0.06);
 }
 
 .kb-msg-body {
   white-space: pre-wrap;
+  font-family: inherit;
 }
 
 .kb-msg-body--md {
@@ -1003,7 +1012,8 @@ body {
 }
 
 .kb-msg-body--md code {
-  font-family: ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Consolas, monospace;
+  font-family: ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Consolas, monospace,
+    var(--harness-emoji-fonts);
   font-size: 0.86em;
   padding: 0.12em 0.35em;
   border-radius: 4px;
@@ -1197,7 +1207,7 @@ body {
 .kb-cmd-item-label {
   font-size: 0.82rem;
   font-weight: 700;
-  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-family: ui-monospace, Menlo, Consolas, monospace, var(--harness-emoji-fonts);
   color: var(--navy);
 }
 
@@ -1904,8 +1914,9 @@ body {
   --1c-ink: #000000;
   --1c-muted: #404040;
 
-  --bs-body-font-family: Tahoma, "Segoe UI", Arial, sans-serif;
-  --bs-font-sans-serif: Tahoma, "Segoe UI", Arial, sans-serif;
+  --bs-body-font-family: Tahoma, "Segoe UI", Arial, sans-serif, "Segoe UI Emoji",
+    "Segoe UI Symbol", "Apple Color Emoji", "Noto Color Emoji", emoji;
+  --bs-font-sans-serif: var(--bs-body-font-family);
 
   --bs-body-bg: var(--1c-surface);
   --bs-body-color: var(--1c-ink);
@@ -2318,6 +2329,7 @@ body {
   line-height: 1.45;
   color: inherit;
   font-family: inherit;
+  overflow-wrap: anywhere;
 }
 
 .compose-send {
@@ -2432,7 +2444,7 @@ html[data-palette="taxi"] {
 }
 
 html[data-palette="taxi"] body {
-  font-family: Tahoma, "Segoe UI", Arial, sans-serif;
+  font-family: Tahoma, "Segoe UI", Arial, sans-serif, var(--harness-emoji-fonts);
   background-image: radial-gradient(
     ellipse 120% 80% at 50% -20%,
     rgba(255, 226, 137, 0.14),
@@ -2960,6 +2972,21 @@ window.__HARNESS_DISK = {"config.json": "{\n  \"connection\": {\n    \"provider\
     return out;
   });
 })();
+function harnessNormalizeUnicode(text) {
+  var s = text == null ? "" : String(text);
+  try {
+    if (typeof s.normalize === "function") return s.normalize("NFC");
+  } catch (e) {}
+  return s;
+}
+function harnessTruncateByCodePoints(text, maxLen) {
+  var s = harnessNormalizeUnicode(text);
+  var max = Math.max(0, Number(maxLen) || 0);
+  if (!max || s.length <= max) return s;
+  var units = s.match(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[^\uD800-\uDFFF]/g);
+  if (!units || units.length <= max) return s;
+  return units.slice(0, max - 1).join("") + "\u2026";
+}
 /**
  * marked v15.0.12 - a markdown parser
  * Copyright (c) 2011-2025, Christopher Jeffrey. (MIT Licensed)
@@ -18873,7 +18900,7 @@ function createMessageElement(message) {
       initHarnessCharts(bodyElement);
     });
   } else if (message.role === "user") {
-    bodyElement.textContent = message.content;
+    bodyElement.textContent = harnessNormalizeUnicode(message.content);
   }
   return messageWrapper;
 }
@@ -18958,7 +18985,8 @@ function handleDownloadCodeClick(button) {
   URL.revokeObjectURL(url);
 }
 function escapeHtml(unsafe) {
-  return unsafe.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+  var s = harnessNormalizeUnicode(unsafe);
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
 }
 function harnessIn1cBackend() {
   return window.__1CHarnessBackend === true || new URLSearchParams(window.location.search).get("backend") === "1c";
@@ -18977,7 +19005,7 @@ async function openE1cNavigationLink(url) {
 }
 function formatModelBubbleHtml(content, isStreamingUpdate) {
   if (content && String(content).trim()) {
-    const text = String(content);
+    const text = harnessNormalizeUnicode(content);
     try {
       return marked.parse(text);
     } catch (e) {
@@ -19034,7 +19062,7 @@ function deriveSessionTitle() {
   let text = String(userMsg.content || "");
   text = text.replace(/^Attached Files:[\s\S]*?User Message:\n/m, "").trim();
   text = text.split("\n")[0].trim();
-  if (text.length > 42) text = `${text.slice(0, 41)}\u2026`;
+  if (text.length > 42) text = harnessTruncateByCodePoints(text, 42);
   return text || `${DEFAULT_SESSION_NAME} ${(/* @__PURE__ */ new Date()).toLocaleString("ru-RU")}`;
 }
 function persistCurrentSession() {

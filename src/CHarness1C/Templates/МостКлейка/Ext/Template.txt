@@ -39,6 +39,11 @@
     return out;
   });
 })();
+function harnessNormalizeUnicodeEs5(text){
+  var s=text==null?"":String(text);
+  try{if(typeof s.normalize==="function")return s.normalize("NFC");}catch(e){}
+  return s;
+}
 var onbStep=1;
 var onb={workspace:"",provider:"gptunnel",apiBase:"",apiKey:"",model:"qwen3.8-flash",models:[]};
 function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");}
@@ -304,7 +309,7 @@ function appendUserBubbleEs5(text){
   div.className="kb-msg kb-msg--user";
   div.innerHTML='<div class="kb-msg-label">Вы</div><div class="kb-msg-body"></div>';
   var body=div.querySelector(".kb-msg-body");
-  if(body)body.textContent=text;
+  if(body)body.textContent=harnessNormalizeUnicodeEs5(text);
   chat.appendChild(div);
   try{chat.scrollTop=chat.scrollHeight;}catch(e){}
 }
@@ -319,7 +324,7 @@ function trySendChat(){
     try{window.__harnessSendFromComposer();return;}catch(e){}
   }
   var inp=document.getElementById("chatInput");if(!inp||inp.disabled)return;
-  var v=String(inp.value||"").replace(/^\s+|\s+$/g,"");
+  var v=harnessNormalizeUnicodeEs5(String(inp.value||"").replace(/^\s+|\s+$/g,""));
   if(!v)return;
   if(v==="/new"||v==="/dialog"){inp.value="";onNewDialogClick();return;}
   sendEs5Lock=true;setTimeout(function(){sendEs5Lock=false;},400);
