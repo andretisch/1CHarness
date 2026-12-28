@@ -122,9 +122,17 @@ def main() -> None:
         "buildDiscoveredVerifiedMap",
         "async function collectMapProbeCandidates",
         "function compareMapProbeCandidates",
+        "runConfigMapAlgorithmicBuild",
+        "handleMapRebuild",
     ):
         if needle not in script_text:
             raise SystemExit(f"FAIL: СтраницаСкрипт missing map discovery hook {needle!r}")
+    layout_maket = (templates / "СтраницаРазметка" / "Ext" / "Template.txt").read_text(
+        encoding="utf-8"
+    )
+    for needle in ("headerRebuildMapBtn", "rebuildConfigMapBtn"):
+        if needle not in layout_maket:
+            raise SystemExit(f"FAIL: СтраницаРазметка missing map rebuild control {needle!r}")
 
     # Optional local runtime workspace (gitignored): refuse accidental secrets in tree.
     local_cfg = ROOT / "workspace" / "config.json"

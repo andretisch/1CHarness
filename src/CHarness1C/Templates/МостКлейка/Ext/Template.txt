@@ -554,6 +554,13 @@ function hookHeaderMenuEs5(){
     settings.onmousedown=openSettingsEs5;
     settings.onclick=openSettingsEs5;
   }
+  var rebuildMap=document.getElementById("headerRebuildMapBtn");
+  if(rebuildMap&&!rebuildMap.__harnessMenuEs5){
+    rebuildMap.__harnessMenuEs5=true;
+  var runRebuild=function(ev){if(ev){if(ev.preventDefault)ev.preventDefault();if(ev.stopPropagation)ev.stopPropagation();}closeHeaderMenuEs5();if(window.handleMapRebuild)window.handleMapRebuild();return false;};
+    rebuildMap.onmousedown=runRebuild;
+    rebuildMap.onclick=runRebuild;
+  }
   if(!window.__harnessMenuDocHook){
     window.__harnessMenuDocHook=true;
     document.addEventListener("click",function(ev){
