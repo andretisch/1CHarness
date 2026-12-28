@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 /**
- * Headless smoke: long emoji assistant bubbles keep all graphemes in the DOM.
- * Uses Chrome CDP (same approach as local harness browser checks).
+ * Headless smoke: emoji assistant bubbles use plain path and keep graphemes in DOM.
  */
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -10,6 +9,12 @@ import fs from "node:fs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const INDEX = path.join(ROOT, "index.html");
+
+const SESSION_MODEL =
+  "Вот 20 разных эмодзи:\n\n1. 👍\n2. 🔥\n3. 🎉\n4. 💡\n5. 📊\n6. ⚙️\n7. 📝\n8. ✅\n9. ⏰\n10. 🚀\n11. 💰\n12. 📅\n13. 🔍\n14. ⚠️\n15. ❤️\n16. 💼\n17. 📈\n18. 🗂️\n19. ☕\n20. 🌟";
+
+const EMOJI_RUN =
+  "👍🙂📦🚀✨🎉💡🔥⭐️🌟💖🎁🎯✅❌⚠️🛠️📊📦🐛🧪📝🔧🌐💬🤖🧠";
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
@@ -83,41 +88,50 @@ async function main() {
   await send("Page.navigate", { url: `file://${INDEX}` });
   await sleep(5000);
 
-  const sample =
-    "👍🙂📦🚀✨🎉💡🔥⭐️🌟💖🎁🎯✅❌⚠️🛠️📊📦🐛🧪📝🔧🌐💬🤖🧠";
   const script = `(async()=>{
-    const sample = ${JSON.stringify(sample)};
     window.__1CHarnessBackend = true;
-    const inCount = harnessCodePointCount(sample);
-  const html = formatModelBubbleHtml(sample, false);
-  const plainUses = html.indexOf("kb-chat-plain") >= 0;
-  const d = document.createElement("div");
-  d.className = "kb-msg-body kb-msg-body--md";
-  d.style.width = "240px";
-  d.innerHTML = html;
-  document.body.appendChild(d);
-  const outCount = harnessCodePointCount(d.textContent);
-  const style = getComputedStyle(d.querySelector("p") || d);
-  const font = style.fontFamily || "";
-  return JSON.stringify({
-    inCount,
-    outCount,
-    plainUses,
-    font,
-    ok: plainUses && outCount >= inCount && inCount >= 20,
-  });
-})()`;
+    const listMsg = ${JSON.stringify(SESSION_MODEL)};
+    const runMsg = ${JSON.stringify(EMOJI_RUN)};
+    function check(label, sample, minGlyphs) {
+      const inCount = harnessCodePointCount(sample);
+      const html = formatModelBubbleHtml(sample, false);
+      const plainUses = html.indexOf("kb-chat-plain") >= 0;
+      const spans = (html.match(/kb-emoji-glyph/g) || []).length;
+      const d = document.createElement("div");
+      d.className = "kb-msg-body kb-msg-body--md";
+      d.style.width = "280px";
+      d.innerHTML = html;
+      document.body.appendChild(d);
+      const emojiNodes = d.querySelectorAll(".kb-emoji-glyph").length;
+      const outCount = harnessCodePointCount(d.textContent);
+      const glyphFont = emojiNodes
+        ? getComputedStyle(d.querySelector(".kb-emoji-glyph")).fontFamily
+        : "";
+      const ok =
+        plainUses &&
+        harnessShouldUsePlainBubble(sample) &&
+        emojiNodes >= minGlyphs &&
+        outCount >= minGlyphs &&
+        glyphFont.indexOf("Segoe UI Emoji") >= 0;
+      return { label, inCount, outCount, plainUses, spans, emojiNodes, glyphFont, ok };
+    }
+    return JSON.stringify([
+      check("list20", listMsg, 18),
+      check("run", runMsg, 20),
+    ]);
+  })()`;
 
   const raw = await evalExpr(script);
-  const result = JSON.parse(raw);
+  const results = JSON.parse(raw);
   chrome.kill();
   ws.close();
 
-  if (!result.ok) {
-    console.error("FAIL: emoji bubble smoke", result);
+  const failed = results.filter((r) => !r.ok);
+  if (failed.length) {
+    console.error("FAIL: emoji_render_smoke", failed, results);
     process.exit(1);
   }
-  console.log("OK: emoji_render_smoke", result);
+  console.log("OK: emoji_render_smoke", results);
 }
 
 main().catch((e) => {

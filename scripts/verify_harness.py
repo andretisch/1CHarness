@@ -128,7 +128,10 @@ def main() -> None:
         "function harnessShouldUsePlainBubble",
         "function harnessFormatPlainBubbleHtml",
         "function harnessSplitGraphemeUnits",
+        "function harnessIsEmojiListBody",
+        "function harnessEscapeTextWithEmojiSpans",
         "kb-chat-plain",
+        "kb-emoji-glyph",
     ):
         if needle.startswith("function "):
             if needle not in script_text:

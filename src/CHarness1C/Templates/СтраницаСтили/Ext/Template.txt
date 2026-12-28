@@ -882,6 +882,13 @@ body {
   font-family: var(--harness-chat-font);
 }
 
+.kb-emoji-glyph {
+  font-family: var(--harness-emoji-fonts);
+  font-style: normal;
+  font-weight: normal;
+  display: inline;
+}
+
 .kb-msg--user {
   background: #dcf3e8;
   border-left: 3px solid var(--user);
@@ -999,10 +1006,21 @@ body {
 .kb-msg-body--md ol {
   margin: 0.4em 0;
   padding-left: 1.35rem;
+  font-family: var(--harness-chat-font);
+  overflow-wrap: anywhere;
+  line-break: anywhere;
 }
 
 .kb-msg-body--md li {
   margin: 0.2em 0;
+  font-family: var(--harness-chat-font);
+  overflow-wrap: anywhere;
+  line-break: anywhere;
+}
+
+.kb-msg-body--md li .kb-emoji-glyph,
+.kb-msg-body--md p .kb-emoji-glyph {
+  font-family: var(--harness-emoji-fonts);
 }
 
 .kb-msg-body--md blockquote {

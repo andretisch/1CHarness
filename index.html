@@ -892,6 +892,13 @@ body {
   font-family: var(--harness-chat-font);
 }
 
+.kb-emoji-glyph {
+  font-family: var(--harness-emoji-fonts);
+  font-style: normal;
+  font-weight: normal;
+  display: inline;
+}
+
 .kb-msg--user {
   background: #dcf3e8;
   border-left: 3px solid var(--user);
@@ -1009,10 +1016,21 @@ body {
 .kb-msg-body--md ol {
   margin: 0.4em 0;
   padding-left: 1.35rem;
+  font-family: var(--harness-chat-font);
+  overflow-wrap: anywhere;
+  line-break: anywhere;
 }
 
 .kb-msg-body--md li {
   margin: 0.2em 0;
+  font-family: var(--harness-chat-font);
+  overflow-wrap: anywhere;
+  line-break: anywhere;
+}
+
+.kb-msg-body--md li .kb-emoji-glyph,
+.kb-msg-body--md p .kb-emoji-glyph {
+  font-family: var(--harness-emoji-fonts);
 }
 
 .kb-msg-body--md blockquote {
@@ -3043,12 +3061,10 @@ function harnessEmojiDensity(text) {
   }
   return n / units.length;
 }
-function harnessHasMarkdownStructure(text) {
+function harnessMarkdownBlocksPlainEmoji(text) {
   var t = String(text);
   if (t.indexOf("```") >= 0) return true;
   if (/^#{1,6}\s/m.test(t)) return true;
-  if (/^\s*[-*+]\s/m.test(t)) return true;
-  if (/^\s*\d+\.\s/m.test(t)) return true;
   if (/\[[^\]]+\]\([^)]+\)/.test(t)) return true;
   if (/^\s*>\s/m.test(t)) return true;
   if (/^\s*\|.+\|/m.test(t)) return true;
@@ -3057,11 +3073,63 @@ function harnessHasMarkdownStructure(text) {
   if (/^---+$/m.test(t)) return true;
   return false;
 }
+function harnessIsEmojiListBody(text) {
+  var lines = String(text).split(/\n/);
+  var listLines = 0;
+  var emojiListLines = 0;
+  for (var i = 0; i < lines.length; i++) {
+    var line = String(lines[i]).replace(/^\s+|\s+$/g, "");
+    if (!line) continue;
+    if (/^\d+\.\s+/.test(line)) {
+      listLines++;
+      if (harnessEmojiDensity(line) >= 0.12) emojiListLines++;
+    } else if (/^[-*+]\s+/.test(line)) {
+      listLines++;
+      if (harnessEmojiDensity(line) >= 0.25) emojiListLines++;
+    }
+  }
+  return listLines >= 3 && emojiListLines >= listLines * 0.75;
+}
 function harnessShouldUsePlainBubble(text) {
   var t = harnessNormalizeUnicode(text);
   if (!String(t).trim()) return false;
-  if (harnessHasMarkdownStructure(t)) return false;
-  return harnessEmojiDensity(t) >= 0.35;
+  if (harnessMarkdownBlocksPlainEmoji(t)) return false;
+  if (harnessEmojiDensity(t) >= 0.35) return true;
+  if (harnessIsEmojiListBody(t)) return true;
+  return false;
+}
+function harnessEscapeTextWithEmojiSpans(text) {
+  var units = harnessSplitGraphemeUnits(text);
+  var out = [];
+  var inSpan = false;
+  for (var i = 0; i < units.length; i++) {
+    var u = units[i];
+    if (u === "\n") {
+      if (inSpan) {
+        out.push("</span>");
+        inSpan = false;
+      }
+      out.push("<br>");
+      continue;
+    }
+    var emojiish = harnessIsEmojiGrapheme(u) || u === "\uFE0F";
+    var esc = escapeHtml(u);
+    if (emojiish) {
+      if (!inSpan) {
+        out.push('<span class="kb-emoji-glyph">');
+        inSpan = true;
+      }
+      out.push(esc);
+    } else {
+      if (inSpan) {
+        out.push("</span>");
+        inSpan = false;
+      }
+      out.push(esc);
+    }
+  }
+  if (inSpan) out.push("</span>");
+  return out.join("");
 }
 function harnessInsertBreakHintsForEmoji(text) {
   var units = harnessSplitGraphemeUnits(text);
@@ -3077,8 +3145,7 @@ function harnessInsertBreakHintsForEmoji(text) {
 function harnessFormatPlainBubbleHtml(text, breakEmojiRuns) {
   var norm = harnessNormalizeUnicode(text);
   var display = breakEmojiRuns ? harnessInsertBreakHintsForEmoji(norm) : norm;
-  var escaped = escapeHtml(display);
-  return '<p class="kb-chat-plain">' + escaped.replace(/\n/g, "<br>") + "</p>";
+  return '<p class="kb-chat-plain">' + harnessEscapeTextWithEmojiSpans(display) + "</p>";
 }
 function harnessTruncateByCodePoints(text, maxLen) {
   var s = harnessNormalizeUnicode(text);
