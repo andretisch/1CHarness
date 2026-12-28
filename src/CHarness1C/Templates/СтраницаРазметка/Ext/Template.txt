@@ -3,6 +3,7 @@
         <input type="hidden" id="harness-1c-cmd" value="" />
         <textarea id="harness-1c-outbound" style="display:none" aria-hidden="true"></textarea>
         <textarea id="harness-1c-inbound" style="display:none" aria-hidden="true"></textarea>
+        <textarea id="harness-1c-ack" style="display:none" aria-hidden="true"></textarea>
         <button type="button" id="harness-1c-signal" tabindex="-1" aria-hidden="true">.</button>
     </div>
     <input type="text" id="harness-ui-inject" autocomplete="off" tabindex="0"
@@ -63,8 +64,8 @@
                                         <label for="fileInput" class="compose-icon-btn mb-0" title="Прикрепить файлы" aria-label="Прикрепить файлы">+</label>
                                         <textarea class="compose-input" id="chatInput" placeholder="Добавьте сообщение…" rows="1"></textarea>
                                         <button type="button" class="compose-send" id="sendButton" title="Отправить" aria-label="Отправить"
-                                            onclick="if(window.__harnessSendFromComposer){window.__harnessSendFromComposer();}else if(window.__harnessTrySendChat){window.__harnessTrySendChat();}return false;"
-                                            onmousedown="if(window.__harnessSendFromComposer){window.__harnessSendFromComposer();}else if(window.__harnessTrySendChat){window.__harnessTrySendChat();}return false;">
+                                            onclick="if(window.__harnessActivateComposer){window.__harnessActivateComposer();}else if(window.__harnessTrySendChat){window.__harnessTrySendChat();}return false;"
+                                            onmousedown="if(window.__harnessActivateComposer){window.__harnessActivateComposer();}else if(window.__harnessTrySendChat){window.__harnessTrySendChat();}return false;">
                                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
                                         </button>
                                     </div>
