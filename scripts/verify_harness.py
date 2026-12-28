@@ -110,6 +110,9 @@ def main() -> None:
                 f"FAIL: {name} uses a native confirm/alert/prompt; "
                 "1C embedded WebKit can hide it behind the form"
             )
+    for name, body in (("СтраницаСкрипт", script_text), ("МостКлейка", glue_maket)):
+        if 'id="onboardingCustomBase"' not in body:
+            raise SystemExit(f"FAIL: {name} wizard missing onboardingCustomBase URL field")
     if "function showSessionDialog" not in script_text:
         raise SystemExit("FAIL: СтраницаСкрипт missing in-page showSessionDialog")
 

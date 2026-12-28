@@ -1,4 +1,25 @@
 <script>
+/* WebKit 605 lacks trimStart/trimEnd/flat, which marked uses for lists. */
+(function(){
+  function def(proto,name,fn){
+    if(proto[name])return;
+    try{Object.defineProperty(proto,name,{value:fn,writable:true,configurable:true});}catch(e){proto[name]=fn;}
+  }
+  def(String.prototype,"trimStart",function(){return String(this).replace(/^\s+/,"");});
+  def(String.prototype,"trimEnd",function(){return String(this).replace(/\s+$/,"");});
+  def(Array.prototype,"flat",function(depth){
+    var d=depth===undefined?1:Math.floor(Number(depth))||0;
+    var out=[];
+    (function walk(list,left){
+      for(var i=0;i<list.length;i++){
+        if(!(i in list))continue;
+        var v=list[i];
+        if(left>0&&Array.isArray(v))walk(v,left-1);else out.push(v);
+      }
+    })(this,d);
+    return out;
+  });
+})();
 /**
  * marked v15.0.12 - a markdown parser
  * Copyright (c) 2011-2025, Christopher Jeffrey. (MIT Licensed)
@@ -13047,7 +13068,7 @@ function postLlmViaXhr(payload, options = {}) {
       } catch (_) {
       }
       cleanup();
-      reject(new DOMException("Aborted", "AbortError"));
+      reject(createAbortError());
     };
     if (signal == null ? void 0 : signal.aborted) {
       onAbort();
@@ -13103,6 +13124,41 @@ function extractAssistantMessage(data, apiStyle) {
     if (msg) return msg;
   }
   return (_b = (_a = data.choices) == null ? void 0 : _a[0]) == null ? void 0 : _b.message;
+}
+function llmContentToText(content) {
+  if (content == null) return "";
+  if (typeof content === "string") return content;
+  if (Array.isArray(content)) {
+    return content.map((part) => {
+      if (part == null) return "";
+      if (typeof part === "string") return part;
+      return typeof part.text === "string" ? part.text : "";
+    }).join("");
+  }
+  return String(content);
+}
+function createAbortError() {
+  const err = new Error("Aborted");
+  err.name = "AbortError";
+  return err;
+}
+function raceAbort(promise, signal) {
+  if (!signal) return promise;
+  return new Promise((resolve, reject) => {
+    const onAbort = () => reject(createAbortError());
+    if (signal.aborted) {
+      onAbort();
+      return;
+    }
+    signal.addEventListener("abort", onAbort);
+    promise.then((value) => {
+      signal.removeEventListener("abort", onAbort);
+      resolve(value);
+    }, (err) => {
+      signal.removeEventListener("abort", onAbort);
+      reject(err);
+    });
+  });
 }
 const MAX_TOOL_STEPS = 8;
 function getAgentConfig() {
@@ -13339,15 +13395,16 @@ async function runAgentTurn(opts) {
           continue;
         }
         let out;
+        if (signal && signal.aborted) throw createAbortError();
         if (name === "explore_data") {
           let task = "";
           try {
             task = JSON.parse(((_g = tc.function) == null ? void 0 : _g.arguments) || "{}").task;
           } catch {
           }
-          out = await runExploreDataSubagent(task, { signal, onToolEvent: opts.onToolEvent });
+          out = await raceAbort(runExploreDataSubagent(task, { signal, onToolEvent: opts.onToolEvent }), signal);
         } else {
-          out = await executeToolCall(tc);
+          out = await raceAbort(executeToolCall(tc), signal);
         }
         if (out.ok && ((_h = out.result) == null ? void 0 : _h.chart)) charts.push(out.result.chart);
         if (name === "delegate_task" && out.ok && !(((_i = out.result) == null ? void 0 : _i.rows) || []).length) {
@@ -13379,7 +13436,7 @@ async function runAgentTurn(opts) {
       }
       continue;
     }
-    const content = msg.content || "";
+    const content = llmContentToText(msg.content);
     (_m = opts.onAssistantDelta) == null ? void 0 : _m.call(opts, content);
     return { content, messages: [...messages, { role: "assistant", content }], charts, masked: anonymizerLabels(vault) };
   }
@@ -14008,8 +14065,8 @@ async function loadSessionJsonViaBridge(sessionId) {
   }
 }
 async function runHarnessAgentTurn(p) {
-  await kickWorkspaceConfigLoad();
-  const system = await ensureSystemPrompt();
+  await raceAbort(kickWorkspaceConfigLoad(), p.signal);
+  const system = await raceAbort(ensureSystemPrompt(), p.signal);
   const messages = [{ role: "system", content: system }, ...p.turnMessages];
   return runAgentTurn({
     messages,
@@ -14108,6 +14165,7 @@ let chatHistory = [];
 let messageCounter = 0;
 let currentSessionId = null;
 let currentAbortController = null;
+let composerTurnStartedAt = 0;
 let stagedFiles = [];
 let harnessHostResponseResolver = null;
 let openSessionMenuId = null;
@@ -14377,6 +14435,7 @@ const onboardingState = {
   step: 1,
   workspacePath: "",
   provider: "gptunnel",
+  apiBase: "",
   apiKey: "",
   model: "qwen3.8-flash",
   models: []
@@ -14454,7 +14513,11 @@ function renderOnboardingStep() {
                         <option value="custom">\u0421\u0432\u043E\u0439 OpenAI-compatible</option>
                     </select>
                     <p class="small text-muted mb-2" id="onboardingProviderHint">GPTunnel: <a href="${gptRef}" target="_blank" rel="noopener">\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F</a>, API-\u043A\u043B\u044E\u0447 \u2014 \u0432\u043A\u043B\u0430\u0434\u043A\u0430 API \u0432 \u043A\u0430\u0431\u0438\u043D\u0435\u0442\u0435 (<a href="${gptDocs}" target="_blank" rel="noopener">docs.gptunnel.ru</a>).</p>
-                    <input type="url" class="form-control form-control-sm mb-2" id="onboardingCustomBase" placeholder="https://\u2026/v1" hidden>
+                    <div id="onboardingCustomBaseRow" class="mb-2" hidden>
+                        <label class="form-label small mb-1" for="onboardingCustomBase">\u0411\u0430\u0437\u043E\u0432\u044B\u0439 URL API</label>
+                        <input type="text" class="form-control form-control-sm" id="onboardingCustomBase" autocomplete="off" placeholder="http://host:port/v1">
+                        <p class="small text-danger mb-0 mt-1" id="onboardingCustomBaseStatus"></p>
+                    </div>
                     <div class="kb-onboarding-actions">
                         <button type="button" class="btn btn-outline-secondary btn-sm" data-onboarding="back">\u041D\u0430\u0437\u0430\u0434</button>
                         <button type="button" class="btn btn-primary btn-sm" data-onboarding="provider-next">\u0414\u0430\u043B\u0435\u0435</button>
@@ -14485,7 +14548,47 @@ function renderOnboardingStep() {
             `;
   void onboardingHydrateStepUi();
 }
+function onboardingApiBase() {
+  if (onboardingState.provider === "gptunnel") return window.HarnessAgent.applyProviderPreset("gptunnel").apiBase;
+  return String(onboardingState.apiBase || "").trim();
+}
+function syncOnboardingProviderUi() {
+  const providerSel = document.getElementById("onboardingProvider");
+  if (providerSel) onboardingState.provider = providerSel.value || "gptunnel";
+  const custom = onboardingState.provider !== "gptunnel";
+  const row = document.getElementById("onboardingCustomBaseRow");
+  if (row) row.hidden = !custom;
+  const ref = document.getElementById("onboardingReferral");
+  if (ref) ref.hidden = custom;
+  const ph = document.getElementById("onboardingProviderHint");
+  if (ph) ph.hidden = custom;
+}
+function wireOnboardingProviderUi() {
+  const providerSel = document.getElementById("onboardingProvider");
+  if (!providerSel) return;
+  providerSel.value = onboardingState.provider;
+  const baseInput = document.getElementById("onboardingCustomBase");
+  if (baseInput) {
+    baseInput.value = onboardingState.apiBase || "";
+    const remember = () => {
+      const next = baseInput.value.trim();
+      if (next !== onboardingState.apiBase) onboardingState.models = [];
+      onboardingState.apiBase = next;
+    };
+    baseInput.addEventListener("input", remember);
+    baseInput.addEventListener("change", remember);
+    baseInput.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.keyCode !== 13) return;
+      event.preventDefault();
+      const next = document.querySelector('[data-onboarding="provider-next"]');
+      if (next) next.click();
+    });
+  }
+  providerSel.addEventListener("change", syncOnboardingProviderUi);
+  syncOnboardingProviderUi();
+}
 async function onboardingHydrateStepUi() {
+  wireOnboardingProviderUi();
   const info = await onboardingEnsureWorkspaceInfo();
   const hint = document.getElementById("onboardingWorkspaceHint");
   const pathInput = document.getElementById("onboardingWorkspacePath");
@@ -14495,24 +14598,6 @@ async function onboardingHydrateStepUi() {
   if (pathInput && !onboardingState.workspacePath) {
     onboardingState.workspacePath = info.defaultRoot || info.root;
     pathInput.value = onboardingState.workspacePath;
-  }
-  const providerSel = document.getElementById("onboardingProvider");
-  if (providerSel) {
-    providerSel.value = onboardingState.provider;
-    providerSel.addEventListener("change", () => {
-      onboardingState.provider = providerSel.value;
-      const custom = document.getElementById("onboardingCustomBase");
-      const preset = window.HarnessAgent.applyProviderPreset(onboardingState.provider);
-      if (custom) {
-        custom.hidden = onboardingState.provider === "gptunnel";
-        if (!custom.hidden && preset.apiBase) custom.value = preset.apiBase;
-      }
-      const ref = document.getElementById("onboardingReferral");
-      if (ref) ref.hidden = onboardingState.provider !== "gptunnel";
-      const ph = document.getElementById("onboardingProviderHint");
-      if (ph) ph.hidden = onboardingState.provider !== "gptunnel";
-    });
-    providerSel.dispatchEvent(new Event("change"));
   }
   const keyInput = document.getElementById("onboardingApiKey");
   if (keyInput && onboardingState.apiKey) keyInput.value = onboardingState.apiKey;
@@ -14530,14 +14615,21 @@ async function onboardingHydrateStepUi() {
     } else {
       modelSelect.innerHTML = '<option value="">\u2014 \u043E\u0431\u043D\u043E\u0432\u0438\u0442\u0435 \u0441\u043F\u0438\u0441\u043E\u043A \u2014</option>';
     }
+    modelSelect.addEventListener("change", () => {
+      if (!modelSelect.value) return;
+      onboardingState.model = modelSelect.value;
+      if (modelManual) modelManual.value = modelSelect.value;
+    });
   }
 }
 async function onboardingLoadModels() {
   var _a;
   const status = document.getElementById("onboardingModelStatus");
-  const preset = window.HarnessAgent.applyProviderPreset(onboardingState.provider);
-  const customBase = document.getElementById("onboardingCustomBase");
-  const apiBase = onboardingState.provider === "custom" ? (customBase == null ? void 0 : customBase.value.trim()) || "" : preset.apiBase;
+  const apiBase = onboardingApiBase();
+  if (!apiBase) {
+    if (status) status.textContent = "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0443\u043A\u0430\u0436\u0438\u0442\u0435 \u0431\u0430\u0437\u043E\u0432\u044B\u0439 URL API.";
+    return;
+  }
   const key = ((_a = document.getElementById("onboardingApiKey")) == null ? void 0 : _a.value.trim()) || onboardingState.apiKey;
   if (!key) {
     if (status) status.textContent = "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0432\u0432\u0435\u0434\u0438\u0442\u0435 API-\u043A\u043B\u044E\u0447.";
@@ -14562,6 +14654,8 @@ async function onboardingLoadModels() {
     if (preferred) {
       onboardingState.model = preferred;
       sel.value = preferred;
+      const manual = document.getElementById("onboardingModelManual");
+      if (manual) manual.value = preferred;
     }
   }
 }
@@ -14575,8 +14669,7 @@ async function maybeStartOnboarding() {
 async function finishOnboarding() {
   var _a, _b, _c, _d, _e;
   const preset = window.HarnessAgent.applyProviderPreset(onboardingState.provider);
-  const customBase = document.getElementById("onboardingCustomBase");
-  const apiBase = onboardingState.provider === "custom" ? (customBase == null ? void 0 : customBase.value.trim()) || "" : preset.apiBase;
+  const apiBase = onboardingApiBase();
   const catalog = providerUsesModelCatalog(onboardingState.provider);
   const model = catalog ? ((_a = document.getElementById("onboardingModelSelect")) == null ? void 0 : _a.value) || onboardingState.model || preset.defaultModel : ((_b = document.getElementById("onboardingModelManual")) == null ? void 0 : _b.value.trim()) || ((_c = document.getElementById("onboardingModelSelect")) == null ? void 0 : _c.value) || onboardingState.model || preset.defaultModel;
   if (catalog && !model) {
@@ -14630,6 +14723,17 @@ function handleOnboardingClick(event) {
   if (action === "provider-next") {
     const providerSel = document.getElementById("onboardingProvider");
     onboardingState.provider = (providerSel == null ? void 0 : providerSel.value) || "gptunnel";
+    if (onboardingState.provider !== "gptunnel") {
+      const baseInput = document.getElementById("onboardingCustomBase");
+      if (baseInput) onboardingState.apiBase = baseInput.value.trim();
+      if (!onboardingState.apiBase) {
+        syncOnboardingProviderUi();
+        const st = document.getElementById("onboardingCustomBaseStatus");
+        if (st) st.textContent = "\u0423\u043A\u0430\u0436\u0438\u0442\u0435 \u0431\u0430\u0437\u043E\u0432\u044B\u0439 URL API.";
+        if (baseInput) baseInput.focus();
+        return;
+      }
+    }
     onboardingState.step = 3;
     renderOnboardingStep();
     return;
@@ -14979,17 +15083,30 @@ function refreshChartsInChat() {
 function setupEventListeners() {
   var _a;
   window.__harnessBootOk = true;
-  let sendActivateLock = false;
+  // One press reaches us several times: mousedown, click, inline handlers and the 1C "send" inject.
+  let lastComposerActivation = 0;
+  window.__harnessActivateComposer = function() {
+    const now = Date.now();
+    if (now - lastComposerActivation < 700) return;
+    if (currentAbortController) {
+      lastComposerActivation = now;
+      if (now - composerTurnStartedAt < 700) return;
+      handleStopGeneration();
+      return;
+    }
+    if (elements.sendButton.classList.contains("is-stop")) {
+      lastComposerActivation = now;
+      finishComposerTurn();
+      return;
+    }
+    const hasPayload = (elements.chatInput.value || "").trim().length > 0 || stagedFiles.length > 0;
+    if (!hasPayload) return;
+    lastComposerActivation = now;
+    window.__harnessSendFromComposer();
+  };
   const activateSend = (event) => {
     if (event && event.button != null && event.button !== 0) return;
-    if (sendActivateLock) return;
-    sendActivateLock = true;
-    setTimeout(() => {
-      sendActivateLock = false;
-    }, 400);
-    if (currentAbortController) handleStopGeneration();
-    else if (typeof window.__harnessSendFromComposer === "function") window.__harnessSendFromComposer();
-    else handleSendPrompt();
+    window.__harnessActivateComposer();
   };
   elements.sendButton.addEventListener("mousedown", activateSend);
   elements.sendButton.addEventListener("click", activateSend);
@@ -15367,13 +15484,11 @@ async function handleSendPrompt1C(promptText, fullUserContent) {
     }
     renderChatHistory();
   } finally {
-    updateModelBubbleContent(modelMessage.id, modelMessage.content, false);
-    resetButtonToSendState();
-    showLoading(false);
-    elements.chatInput.disabled = false;
-    currentAbortController = null;
-    updateSendButtonState();
-    elements.chatInput.focus();
+    try {
+      updateModelBubbleContent(modelMessage.id, modelMessage.content, false);
+    } finally {
+      finishComposerTurn();
+    }
   }
 }
 function chatHistoryToOpenAiTurn(excludeLastAssistant) {
@@ -15383,40 +15498,85 @@ function chatHistoryToOpenAiTurn(excludeLastAssistant) {
     content: m.content || ""
   })).filter((m) => m.role === "user" || m.role === "assistant");
 }
+function createTurnAbortController() {
+  if (typeof AbortController === "function") return new AbortController();
+  const listeners = [];
+  const signal = {
+    aborted: false,
+    addEventListener(type, fn) {
+      if (type === "abort") listeners.push(fn);
+    },
+    removeEventListener(type, fn) {
+      const i = listeners.indexOf(fn);
+      if (i >= 0) listeners.splice(i, 1);
+    }
+  };
+  return {
+    signal,
+    abort() {
+      if (signal.aborted) return;
+      signal.aborted = true;
+      listeners.slice().forEach((fn) => fn());
+    }
+  };
+}
+function finishComposerTurn() {
+  currentAbortController = null;
+  resetButtonToSendState();
+  showLoading(false);
+  elements.chatInput.disabled = !!onboardingActive;
+  updateSendButtonState();
+  if (!onboardingActive) elements.chatInput.focus();
+}
+function persistCurrentSessionSafe() {
+  try {
+    persistCurrentSession();
+  } catch (e) {
+    if (window.console) console.error(e);
+  }
+}
 async function handleSendPromptAgent(promptText, fullUserContent) {
-  var _a, _b;
   setSendButtonMode("stop");
+  elements.sendButton.disabled = false;
   elements.chatInput.disabled = true;
   if (currentAbortController) currentAbortController.abort();
-  currentAbortController = new AbortController();
-  const userMessage = { role: "user", content: fullUserContent, id: `msg-${messageCounter++}` };
-  chatHistory.push(userMessage);
-  persistCurrentSession();
-  renderChatHistory();
-  elements.chatInput.value = "";
-  autoResizeTextarea(elements.chatInput);
-  clearStagedFiles();
-  showLoading(true, "\u0410\u0433\u0435\u043D\u0442\u2026");
-  const modelMessage = { role: "model", content: "", id: `msg-${messageCounter++}` };
-  chatHistory.push(modelMessage);
-  renderChatHistory();
-  const toolNotes = [];
+  const controller = createTurnAbortController();
+  currentAbortController = controller;
+  composerTurnStartedAt = Date.now();
+  const history = chatHistory;
+  const userMessage = { role: "user", content: fullUserContent, id: nextMessageId() };
+  history.push(userMessage);
+  const modelMessage = { role: "model", content: "", id: nextMessageId() };
   try {
+    persistCurrentSessionSafe();
+    renderChatHistory();
+    elements.chatInput.value = "";
+    autoResizeTextarea(elements.chatInput);
+    clearStagedFiles();
+    showLoading(true, "\u0410\u0433\u0435\u043D\u0442\u2026");
+    history.push(modelMessage);
+    renderChatHistory();
+    const toolNotes = [];
     const temperature = parseFloat(elements.temperature.value);
     const result = await window.HarnessAgent.runHarnessAgentTurn({
       turnMessages: chatHistoryToOpenAiTurn(true),
-      signal: currentAbortController.signal,
+      signal: controller.signal,
       temperature: Number.isFinite(temperature) ? temperature : 0.4,
       onToolEvent(ev) {
+        if (controller.signal.aborted) return;
         if (ev.phase === "start") showLoading(true, `1\u0421: ${ev.name}\u2026`);
         if (ev.phase === "end" && ev.ok === false && ev.error) {
           toolNotes.push(`**${ev.name}:** ${ev.error}`);
         }
       }
     });
-    if (currentAbortController == null ? void 0 : currentAbortController.signal.aborted) throw new DOMException("Aborted", "AbortError");
-    let content = result.content || "_(\u043F\u0443\u0441\u0442\u043E\u0439 \u043E\u0442\u0432\u0435\u0442)_";
-    if (toolNotes.length && /^(error|ошибка)\.?$/i.test(content.trim())) {
+    if (controller.signal.aborted) {
+      const aborted = new Error("Aborted");
+      aborted.name = "AbortError";
+      throw aborted;
+    }
+    let content = String(result.content || "").trim() ? String(result.content) : "_(\u043F\u0443\u0441\u0442\u043E\u0439 \u043E\u0442\u0432\u0435\u0442)_";
+    if (toolNotes.length && /^(error|\u043E\u0448\u0438\u0431\u043A\u0430)\.?$/i.test(content.trim())) {
       content = toolNotes.join("\n\n");
     }
     if (result.masked && result.masked.length) {
@@ -15432,34 +15592,42 @@ _\u041F\u0435\u0440\u0435\u0434 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u043E
 <figure class="h-chart-wrap">${title}<canvas class="h-chart" data-harness-chart='${payload}'></canvas></figure>`;
     }
     modelMessage.content = content;
-    showStatus("\u041E\u0442\u0432\u0435\u0442 \u043F\u043E\u043B\u0443\u0447\u0435\u043D.", "success");
-    persistCurrentSession();
+    if (chatHistory === history) {
+      showStatus("\u041E\u0442\u0432\u0435\u0442 \u043F\u043E\u043B\u0443\u0447\u0435\u043D.", "success");
+      persistCurrentSessionSafe();
+    }
   } catch (error) {
-    if (error.name === "AbortError") {
+    const err = error || {};
+    if (err.name === "AbortError" || controller.signal.aborted) {
       showStatus("\u0417\u0430\u043F\u0440\u043E\u0441 \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D.", "info");
-      if (((_b = (_a = chatHistory[chatHistory.length - 1]) == null ? void 0 : _a.content) == null ? void 0 : _b.length) < 15) chatHistory.pop();
-      chatHistory.pop();
-    } else {
-      showStatus(`\u041E\u0448\u0438\u0431\u043A\u0430: ${error.message}`, "danger");
-      if (chatHistory.length && chatHistory[chatHistory.length - 1] === modelMessage) {
-        modelMessage.content = `\u041E\u0448\u0438\u0431\u043A\u0430: ${error.message || "\u0437\u0430\u043F\u0440\u043E\u0441 \u043A \u043C\u043E\u0434\u0435\u043B\u0438 \u043D\u0435 \u0432\u044B\u043F\u043E\u043B\u043D\u0435\u043D"}`;
-      } else {
-        chatHistory.pop();
-        chatHistory.pop();
+      const mi = history.indexOf(modelMessage);
+      if (mi >= 0) history.splice(mi, 1);
+      const ui = history.indexOf(userMessage);
+      if (ui >= 0) history.splice(ui, 1);
+      if (chatHistory === history) {
         elements.chatInput.value = promptText;
         autoResizeTextarea(elements.chatInput);
+        if (history.length) persistCurrentSessionSafe();
+        else if (currentSessionId) localStorage.removeItem(`${SESSION_DATA_PREFIX}${currentSessionId}`);
+        renderChatHistory();
       }
-      persistCurrentSession();
+    } else if (chatHistory === history) {
+      showStatus(`\u041E\u0448\u0438\u0431\u043A\u0430: ${err.message}`, "danger");
+      if (history.indexOf(modelMessage) < 0) history.push(modelMessage);
+      modelMessage.content = `\u041E\u0448\u0438\u0431\u043A\u0430: ${err.message || "\u0437\u0430\u043F\u0440\u043E\u0441 \u043A \u043C\u043E\u0434\u0435\u043B\u0438 \u043D\u0435 \u0432\u044B\u043F\u043E\u043B\u043D\u0435\u043D"}`;
+      persistCurrentSessionSafe();
+      renderChatHistory();
     }
-    renderChatHistory();
   } finally {
-    updateModelBubbleContent(modelMessage.id, modelMessage.content, false);
-    resetButtonToSendState();
-    showLoading(false);
-    elements.chatInput.disabled = false;
-    currentAbortController = null;
-    updateSendButtonState();
-    elements.chatInput.focus();
+    if (chatHistory === history && history.indexOf(modelMessage) >= 0) {
+      try {
+        updateModelBubbleContent(modelMessage.id, modelMessage.content, false);
+        scrollToBottom();
+      } catch (e) {
+        if (window.console) console.error(e);
+      }
+    }
+    if (currentAbortController === controller) finishComposerTurn();
   }
 }
 async function handleSendPrompt() {
@@ -15517,7 +15685,12 @@ ${fileData.content}
   elements.chatInput.disabled = false;
 }
 function handleStopGeneration() {
-  if (currentAbortController) currentAbortController.abort();
+  if (currentAbortController) {
+    showLoading(true, "\u041E\u0441\u0442\u0430\u043D\u0430\u0432\u043B\u0438\u0432\u0430\u044E\u2026");
+    currentAbortController.abort();
+  } else {
+    finishComposerTurn();
+  }
 }
 function resetButtonToSendState() {
   setSendButtonMode("send");
@@ -15576,7 +15749,7 @@ async function offerMapBuildIfNeeded() {
     content: `${reason}
 
 \u041F\u043E\u0441\u0442\u0440\u043E\u0438\u0442\u044C \u043A\u0430\u0440\u0442\u0443 \u0434\u0430\u043D\u043D\u044B\u0445 \u0434\u043B\u044F \u0442\u0435\u043A\u0443\u0449\u0435\u0439 \u0431\u0430\u0437\u044B? \u0421\u0443\u0431\u0430\u0433\u0435\u043D\u0442 \u043F\u0440\u043E\u0439\u0434\u0451\u0442 \u043F\u043E \u043C\u0435\u0442\u0430\u0434\u0430\u043D\u043D\u044B\u043C \u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442 Markdown \u0432 \`data/map.md\`.`,
-    id: `msg-${messageCounter++}`,
+    id: nextMessageId(),
     harnessInteractive: { type: "mapBuild", phase: "offer" }
   });
   persistCurrentSession();
@@ -15603,7 +15776,7 @@ async function handleMapBuildYes() {
     chatHistory.push({
       role: "model",
       content: reply,
-      id: `msg-${messageCounter++}`
+      id: nextMessageId()
     });
     persistCurrentSession();
     renderChatHistory();
@@ -15677,13 +15850,27 @@ function renderChatHistory() {
   }
   updateComposeContext();
 }
+function nextMessageId() {
+  let id;
+  do {
+    id = `msg-${messageCounter++}`;
+  } while (chatHistory.some((m) => m.id === id));
+  return id;
+}
 function updateModelBubbleContent(messageId, newContent, isStreamingUpdate = false) {
-  const messageDiv = document.querySelector(`.kb-msg[data-message-id="${messageId}"][data-role="model"] .kb-msg-body`);
-  if (!messageDiv) return;
+  const messageDiv = elements.chatContainer.querySelector(`.kb-msg[data-message-id="${messageId}"][data-role="model"] .kb-msg-body`);
+  if (!messageDiv) {
+    if (!isStreamingUpdate) renderChatHistory();
+    return;
+  }
   destroyHarnessCharts(messageDiv);
   messageDiv.innerHTML = formatModelBubbleHtml(newContent, isStreamingUpdate);
-  addCodeActionsToBubble(messageDiv);
-  initHarnessCharts(messageDiv);
+  try {
+    addCodeActionsToBubble(messageDiv);
+    initHarnessCharts(messageDiv);
+  } catch (e) {
+    if (window.console) console.error(e);
+  }
   if (isStreamingUpdate) scrollToBottom();
 }
 function addCodeActionsToBubble(container) {
@@ -15746,7 +15933,15 @@ async function openE1cNavigationLink(url) {
   showStatus("\u041E\u0442\u043A\u0440\u044B\u0442\u043E \u0432 \u043E\u043A\u043D\u0435 1\u0421.", "success");
 }
 function formatModelBubbleHtml(content, isStreamingUpdate) {
-  if (content && String(content).trim()) return marked.parse(content);
+  if (content && String(content).trim()) {
+    const text = String(content);
+    try {
+      return marked.parse(text);
+    } catch (e) {
+      if (window.console) console.error(e);
+      return `<p style="white-space: pre-wrap;">${escapeHtml(text)}</p>`;
+    }
+  }
   if (isStreamingUpdate) return "";
   return '<p class="kb-thinking text-muted">\u0414\u0443\u043C\u0430\u044E\u2026</p>';
 }

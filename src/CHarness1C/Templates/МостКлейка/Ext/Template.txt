@@ -19,8 +19,28 @@
     }
   }catch(e){}
 })();
+(function(){
+  function def(proto,name,fn){
+    if(proto[name])return;
+    try{Object.defineProperty(proto,name,{value:fn,writable:true,configurable:true});}catch(e){proto[name]=fn;}
+  }
+  def(String.prototype,"trimStart",function(){return String(this).replace(/^\s+/,"");});
+  def(String.prototype,"trimEnd",function(){return String(this).replace(/\s+$/,"");});
+  def(Array.prototype,"flat",function(depth){
+    var d=depth===undefined?1:Math.floor(Number(depth))||0;
+    var out=[];
+    (function walk(list,left){
+      for(var i=0;i<list.length;i++){
+        if(!(i in list))continue;
+        var v=list[i];
+        if(left>0&&Array.isArray(v))walk(v,left-1);else out.push(v);
+      }
+    })(this,d);
+    return out;
+  });
+})();
 var onbStep=1;
-var onb={workspace:"",provider:"gptunnel",apiKey:"",model:"qwen3.8-flash",models:[]};
+var onb={workspace:"",provider:"gptunnel",apiBase:"",apiKey:"",model:"qwen3.8-flash",models:[]};
 function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");}
 window.__harnessOutQ=window.__harnessOutQ||[];
 window.__harnessAckQ=window.__harnessAckQ||[];
@@ -154,14 +174,36 @@ function onbPanelsHtml(step,root){
   root=root||onb.workspace||window.__HARNESS_WORKSPACE_DEFAULT||window.__HARNESS_WORKSPACE_ROOT||"";
   var h="";
   h+='<div class="kb-onboarding-panel'+(step===1?" active":"")+'" data-step="1"><p class="mb-2">Где хранить рабочую область (config.json, агенты, сессии)?</p><p class="small text-muted mb-2">По умолчанию: '+esc(root)+'</p><input type="text" class="form-control form-control-sm mb-2" id="onboardingWorkspacePath" value="'+esc(root)+'"><div class="kb-onboarding-actions">'+onbBtn("workspace-default","По умолчанию","btn btn-primary btn-sm","harness-onb-workspace-default")+onbBtn("workspace-next","Далее","btn btn-outline-secondary btn-sm","harness-onb-workspace-next","d")+'</div></div>';
-  h+='<div class="kb-onboarding-panel'+(step===2?" active":"")+'" data-step="2"><p class="mb-2">Провайдер LLM (по умолчанию — GPTunnel):</p><select class="form-select form-select-sm mb-2" id="onboardingProvider"><option value="gptunnel">GPTunnel</option><option value="custom">Свой OpenAI-compatible</option></select><p class="small text-muted mb-2">GPTunnel: <a href="https://gptunnel.ru/?ref=67ceccea3c209700015c55f0" target="_blank" rel="noopener">регистрация</a>, API-ключ — вкладка API (<a href="https://docs.gptunnel.ru/" target="_blank" rel="noopener">docs.gptunnel.ru</a>).</p><div class="kb-onboarding-actions">'+onbBtn("back","Назад","btn btn-outline-secondary btn-sm","harness-onb-back-2","b")+onbBtn("provider-next","Далее","btn btn-primary btn-sm","harness-onb-provider-next","d")+'</div></div>';
+  var custom=onb.provider!=="gptunnel";
+  h+='<div class="kb-onboarding-panel'+(step===2?" active":"")+'" data-step="2"><p class="mb-2">Провайдер LLM (по умолчанию — GPTunnel):</p><select class="form-select form-select-sm mb-2" id="onboardingProvider"><option value="gptunnel"'+(custom?"":" selected")+'>GPTunnel</option><option value="custom"'+(custom?" selected":"")+'>Свой OpenAI-compatible</option></select><p class="small text-muted mb-2" id="onboardingProviderHint"'+(custom?" hidden":"")+'>GPTunnel: <a href="https://gptunnel.ru/?ref=67ceccea3c209700015c55f0" target="_blank" rel="noopener">регистрация</a>, API-ключ — вкладка API (<a href="https://docs.gptunnel.ru/" target="_blank" rel="noopener">docs.gptunnel.ru</a>).</p><div id="onboardingCustomBaseRow" class="mb-2"'+(custom?"":" hidden")+'><label class="form-label small mb-1" for="onboardingCustomBase">Базовый URL API</label><input type="text" class="form-control form-control-sm" id="onboardingCustomBase" autocomplete="off" placeholder="http://host:port/v1" value="'+esc(onb.apiBase)+'"><p class="small text-danger mb-0 mt-1" id="onboardingCustomBaseStatus"></p></div><div class="kb-onboarding-actions">'+onbBtn("back","Назад","btn btn-outline-secondary btn-sm","harness-onb-back-2","b")+onbBtn("provider-next","Далее","btn btn-primary btn-sm","harness-onb-provider-next","d")+'</div></div>';
   h+='<div class="kb-onboarding-panel'+(step===3?" active":"")+'" data-step="3"><p class="mb-2">Введите API-ключ провайдера.</p><p class="small mb-2">Нет аккаунта? <a href="https://gptunnel.ru/?ref=67ceccea3c209700015c55f0" target="_blank" rel="noopener">Регистрация в GPTunnel</a>. Ключ — во вкладке API, см. <a href="https://docs.gptunnel.ru/" target="_blank" rel="noopener">инструкцию</a>.</p><input type="password" class="form-control form-control-sm mb-2" id="onboardingApiKey" autocomplete="off" placeholder="API-ключ" value="'+esc(onb.apiKey)+'"><div class="kb-onboarding-actions">'+onbBtn("back","Назад","btn btn-outline-secondary btn-sm","harness-onb-back-3","b")+onbBtn("key-next","Далее","btn btn-primary btn-sm","harness-onb-key-next","d")+'</div></div>';
   h+='<div class="kb-onboarding-panel'+(step===4?" active":"")+'" data-step="4"><p class="mb-2">Выберите модель из списка API:</p><div class="input-group input-group-sm mb-2"><select class="form-select" id="onboardingModelSelect" size="8"><option value="">— загрузка… —</option></select><a href="onboarding://load-models" role="button" class="btn btn-outline-secondary" id="harness-onb-load-models" data-onboarding="load-models"'+onbClickAttr("load-models")+'>Обновить</a></div><p class="small text-muted mb-0" id="onboardingModelStatus"></p><div class="kb-onboarding-actions">'+onbBtn("back","Назад","btn btn-outline-secondary btn-sm","harness-onb-back-4","b")+onbBtn("finish","Сохранить и начать","btn btn-primary btn-sm","harness-onb-finish","s")+'</div></div>';
   return h;
 }
+function trimEs5(v){return String(v||"").replace(/^\s+|\s+$/g,"");}
 function providerApiBaseEs5(){
-  if(onb.provider==="custom")return "";
+  if(onb.provider!=="gptunnel")return onb.apiBase||"";
   return "https://gptunnel.ru/v1";
+}
+function modelsUrlEs5(base){
+  var b=String(base||"").replace(/\/+$/,"");
+  return /\/v1$/.test(b)?b+"/models":b+"/v1/models";
+}
+function readCustomBaseEs5(){
+  var el=document.getElementById("onboardingCustomBase");
+  if(el&&onb.provider!=="gptunnel")onb.apiBase=trimEs5(el.value);
+}
+function syncProviderUiEs5(provider){
+  onb.provider=provider||"gptunnel";
+  var custom=onb.provider!=="gptunnel";
+  var sel=document.getElementById("onboardingProvider");
+  if(sel)sel.value=onb.provider;
+  var row=document.getElementById("onboardingCustomBaseRow");
+  if(row)row.hidden=!custom;
+  var hint=document.getElementById("onboardingProviderHint");
+  if(hint)hint.hidden=custom;
+  var el=document.getElementById("onboardingCustomBase");
+  if(el&&!el.value&&onb.apiBase)el.value=onb.apiBase;
 }
 function fillOnboardingModelSelectEs5(models,preferred){
   var sel=document.getElementById("onboardingModelSelect");if(!sel)return;
@@ -189,7 +231,7 @@ function loadModelsEs5(){
   if(status)status.textContent="Загрузка моделей…";
   try{
     var xhr=new XMLHttpRequest();
-    xhr.open("GET",base.replace(/\/+$/,"")+"/models",true);
+    xhr.open("GET",modelsUrlEs5(base),true);
     xhr.setRequestHeader("Authorization","Bearer "+onb.apiKey);
     xhr.timeout=60000;
     xhr.onload=function(){
@@ -233,7 +275,20 @@ function wireStepEnter(step){
     if(el)el.onkeydown=function(ev){if(ev.key==="Enter"){onOnboardingClick("workspace-next");return false;}};
   }else if(step===2){
     el=document.getElementById("onboardingProvider");
-    if(el)el.onkeydown=function(ev){if(ev.key==="Enter"){onOnboardingClick("provider-next");return false;}};
+    if(el){
+      el.onkeydown=function(ev){if(ev.key==="Enter"){onOnboardingClick("provider-next");return false;}};
+      el.onchange=function(){syncProviderUiEs5(this.value);};
+      el.oninput=el.onchange;
+    }
+    var baseEl=document.getElementById("onboardingCustomBase");
+    if(baseEl){
+      baseEl.oninput=function(){onb.apiBase=trimEs5(this.value);};
+      baseEl.onchange=baseEl.oninput;
+      baseEl.onkeydown=function(ev){
+        ev=ev||window.event;
+        if(ev.key==="Enter"||(ev.keyCode||ev.which)===13){onOnboardingClick("provider-next");return false;}
+      };
+    }
   }else if(step===3){
     el=document.getElementById("onboardingApiKey");
     if(el)el.onkeydown=function(ev){if(ev.key==="Enter"){onOnboardingClick("key-next");return false;}};
@@ -257,6 +312,9 @@ var sendEs5Lock=false;
 function trySendChat(){
   if(sendEs5Lock)return;
   if(window.__HARNESS_NEEDS_FIRST_RUN===true)return;
+  if(typeof window.__harnessActivateComposer==="function"){
+    try{window.__harnessActivateComposer();return;}catch(e){}
+  }
   if(typeof window.__harnessSendFromComposer==="function"){
     try{window.__harnessSendFromComposer();return;}catch(e){}
   }
@@ -294,7 +352,10 @@ function hookChatCmd(){
     var v=String(inp.value||"").replace(/^\s+|\s+$/g,"");
     if(window.__HARNESS_NEEDS_FIRST_RUN===true)return false;
     if(v==="/new"||v==="/dialog"){inp.value="";onNewDialogClick();return false;}
-    if(v)trySendChat();
+    if(v){
+      if(typeof window.__harnessSendFromComposer==="function"){try{window.__harnessSendFromComposer();}catch(e){}}
+      else trySendChat();
+    }
     return false;
   };
   if(inp.addEventListener)inp.addEventListener("keydown",onKey,true);
@@ -325,8 +386,7 @@ function finishOnboardingEs5(){
     postTool("harness_workspace_set",{path:onb.workspace});
   }
   materializeDiskEs5();
-  var apiBase="https://gptunnel.ru/v1";
-  if(onb.provider==="custom")apiBase="";
+  var apiBase=providerApiBaseEs5();
   var cfg={connection:{provider:onb.provider,apiBase:apiBase,apiStyle:"openai",model:onb.model,apiKey:onb.apiKey,anonymize:true},generation:{temperature:0.4},setup:{complete:true}};
   postTool("fs_write",{path:"config.json",content:JSON.stringify(cfg,null,2)});
   if(typeof window.__harnessApplyOnboardingConfig==="function"){
@@ -351,6 +411,19 @@ function onOnboardingClick(action){
   }
   if(action==="provider-next"){
     var s=document.getElementById("onboardingProvider");if(s)onb.provider=s.value||"gptunnel";
+    var baseEl=document.getElementById("onboardingCustomBase");
+    if(baseEl&&onb.provider!=="gptunnel"){
+      var prevBase=onb.apiBase;
+      readCustomBaseEs5();
+      if(onb.apiBase!==prevBase)onb.models=[];
+      if(!onb.apiBase){
+        syncProviderUiEs5(onb.provider);
+        var st=document.getElementById("onboardingCustomBaseStatus");
+        if(st)st.textContent="Укажите базовый URL API.";
+        try{baseEl.focus();}catch(e){}
+        return;
+      }
+    }
     renderOnboardingEs5(3);return;
   }
   if(action==="key-next"){
@@ -362,7 +435,13 @@ function onOnboardingClick(action){
     renderOnboardingEs5(4);return;
   }
   if(action==="load-models"){loadModelsEs5();return;}
-  if(action==="back"){renderOnboardingEs5(Math.max(1,onbStep-1));return;}
+  if(action==="back"){
+    if(onbStep===2){
+      var bs=document.getElementById("onboardingProvider");if(bs)onb.provider=bs.value||"gptunnel";
+      readCustomBaseEs5();
+    }
+    renderOnboardingEs5(Math.max(1,onbStep-1));return;
+  }
   if(action==="finish"){
     var s=document.getElementById("onboardingModelSelect");
     if(s&&s.value)onb.model=String(s.value).replace(/^\s+|\s+$/g,"");
@@ -402,9 +481,7 @@ function hookKeyboard(){
   document.addEventListener("keydown",function(ev){
     var k=String(ev.key||"").toLowerCase();
     if(ev.ctrlKey&&ev.shiftKey&&k==="o"&&window.__HARNESS_NEEDS_FIRST_RUN===true){
-      onb.provider="custom";
-      var s=document.getElementById("onboardingProvider");
-      if(s)s.value="custom";
+      syncProviderUiEs5("custom");
       if(ev.preventDefault)ev.preventDefault();
     }
     if(ev.ctrlKey&&ev.shiftKey&&k==="d"&&window.__HARNESS_NEEDS_FIRST_RUN===true){
@@ -530,8 +607,7 @@ function pollUiInject(){
   if(v.indexOf("provider:")===0){
     onb.provider=v.slice(9).replace(/^\s+|\s+$/g,"")||"gptunnel";
     if(onb.provider==="ollama")onb.provider="custom";
-    var s=document.getElementById("onboardingProvider");
-    if(s)s.value=onb.provider;
+    syncProviderUiEs5(onb.provider);
     return;
   }
   if(v.indexOf("apikey:")===0){
