@@ -212,6 +212,12 @@ def main() -> None:
             f"FAIL: charset must stay in the first 1024 bytes after glue, got {charset_at}"
         )
 
+    fixture = ROOT / "scripts" / "fixtures" / "s-1798465985406.json"
+    if not fixture.is_file():
+        raise SystemExit(
+            f"FAIL: missing emoji session fixture {fixture} "
+            "(numbered list repro for Windows WebKit)"
+        )
     emoji_smoke = ROOT / "scripts" / "emoji_render_smoke.mjs"
     if emoji_smoke.is_file():
         import subprocess

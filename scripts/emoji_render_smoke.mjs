@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Headless smoke: emoji assistant bubbles use plain path and keep graphemes in DOM.
+ * Repro + regression: Windows WebKit emoji list (session s-1798465985406) must use
+ * plain bubble (not marked <ol>) and preserve all emoji graphemes in the DOM.
  */
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -9,18 +10,36 @@ import fs from "node:fs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const INDEX = path.join(ROOT, "index.html");
-
-const SESSION_MODEL =
-  "Вот 20 разных эмодзи:\n\n1. 👍\n2. 🔥\n3. 🎉\n4. 💡\n5. 📊\n6. ⚙️\n7. 📝\n8. ✅\n9. ⏰\n10. 🚀\n11. 💰\n12. 📅\n13. 🔍\n14. ⚠️\n15. ❤️\n16. 💼\n17. 📈\n18. 🗂️\n19. ☕\n20. 🌟";
+const FIXTURE = path.join(ROOT, "scripts", "fixtures", "s-1798465985406.json");
+const STORE_COPY = path.resolve(
+  "/cursor/stores/self/uploads/s-1798465985406.json"
+);
 
 const EMOJI_RUN =
   "👍🙂📦🚀✨🎉💡🔥⭐️🌟💖🎁🎯✅❌⚠️🛠️📊📦🐛🧪📝🔧🌐💬🤖🧠";
+
+function loadSessionModelText() {
+  const sources = [FIXTURE, STORE_COPY];
+  for (const p of sources) {
+    if (!fs.existsSync(p)) continue;
+    const data = JSON.parse(fs.readFileSync(p, "utf8"));
+    const msg = (data.messages || []).find((m) => m.role === "model");
+    if (msg && typeof msg.content === "string") {
+      return { content: msg.content, source: p };
+    }
+  }
+  throw new Error(
+    `missing session fixture (expected ${FIXTURE} or ${STORE_COPY})`
+  );
+}
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
 async function main() {
+  const { content: listMsg, source } = loadSessionModelText();
+
   if (!fs.existsSync(INDEX)) {
     console.error("FAIL: run scripts/verify_harness.sh first to build index.html");
     process.exit(1);
@@ -90,34 +109,61 @@ async function main() {
 
   const script = `(async()=>{
     window.__1CHarnessBackend = true;
-    const listMsg = ${JSON.stringify(SESSION_MODEL)};
+    function countPictographic(text) {
+      var n = 0;
+      try {
+        if (typeof Intl !== "undefined" && Intl.Segmenter) {
+          var seg = new Intl.Segmenter(void 0, { granularity: "grapheme" });
+          for (var part of seg.segment(String(text))) {
+            if (/\\p{Extended_Pictographic}/u.test(part.segment)) n++;
+          }
+          return n;
+        }
+      } catch (e) {}
+      var units = harnessSplitGraphemeUnits(text);
+      for (var i = 0; i < units.length; i++) {
+        if (harnessIsEmojiGrapheme(units[i])) n++;
+      }
+      return n;
+    }
+    const listMsg = ${JSON.stringify(listMsg)};
     const runMsg = ${JSON.stringify(EMOJI_RUN)};
-    function check(label, sample, minGlyphs) {
-      const inCount = harnessCodePointCount(sample);
+    function check(label, sample, minPictographic, requirePlain) {
+      const expectPlain = harnessShouldUsePlainBubble(sample);
       const html = formatModelBubbleHtml(sample, false);
       const plainUses = html.indexOf("kb-chat-plain") >= 0;
-      const spans = (html.match(/kb-emoji-glyph/g) || []).length;
+      const markedList = html.indexOf("<ol") >= 0;
       const d = document.createElement("div");
       d.className = "kb-msg-body kb-msg-body--md";
       d.style.width = "280px";
       d.innerHTML = html;
       document.body.appendChild(d);
-      const emojiNodes = d.querySelectorAll(".kb-emoji-glyph").length;
-      const outCount = harnessCodePointCount(d.textContent);
-      const glyphFont = emojiNodes
+      const sourcePict = countPictographic(sample);
+      const domPict = countPictographic(d.textContent);
+      const glyphFont = d.querySelector(".kb-emoji-glyph")
         ? getComputedStyle(d.querySelector(".kb-emoji-glyph")).fontFamily
         : "";
       const ok =
-        plainUses &&
-        harnessShouldUsePlainBubble(sample) &&
-        emojiNodes >= minGlyphs &&
-        outCount >= minGlyphs &&
+        expectPlain === requirePlain &&
+        plainUses === requirePlain &&
+        !markedList &&
+        domPict >= minPictographic &&
+        sourcePict >= minPictographic &&
         glyphFont.indexOf("Segoe UI Emoji") >= 0;
-      return { label, inCount, outCount, plainUses, spans, emojiNodes, glyphFont, ok };
+      return {
+        label,
+        expectPlain,
+        plainUses,
+        markedList,
+        sourcePict,
+        domPict,
+        glyphFont,
+        ok,
+      };
     }
     return JSON.stringify([
-      check("list20", listMsg, 18),
-      check("run", runMsg, 20),
+      check("session_list_s1798465985406", listMsg, 20, true),
+      check("emoji_run", runMsg, 20, true),
     ]);
   })()`;
 
@@ -128,10 +174,10 @@ async function main() {
 
   const failed = results.filter((r) => !r.ok);
   if (failed.length) {
-    console.error("FAIL: emoji_render_smoke", failed, results);
+    console.error("FAIL: emoji_render_smoke", { source, failed, results });
     process.exit(1);
   }
-  console.log("OK: emoji_render_smoke", results);
+  console.log("OK: emoji_render_smoke", { source, results });
 }
 
 main().catch((e) => {
