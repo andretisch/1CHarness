@@ -51,11 +51,27 @@ html {
   height: 100%;
 }
 
+:root {
+  --harness-emoji-fonts: "Harness Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
+    "Apple Color Emoji", "Noto Color Emoji", emoji;
+  --harness-chat-font: Tahoma, "Segoe UI", Arial, "Nunito", system-ui, -apple-system,
+    Roboto, sans-serif, var(--harness-emoji-fonts);
+}
+
+@font-face {
+  font-family: "Harness Color Emoji";
+  src: local("Segoe UI Emoji"), local("Segoe UI Symbol"), local("Apple Color Emoji"),
+    local("Noto Color Emoji");
+  unicode-range: U+1F300-1FAFF, U+1F1E6-1F1FF, U+2600-27BF, U+FE0F;
+  font-display: swap;
+}
+
 body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  font-family: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif,
+    var(--harness-emoji-fonts);
   background: var(--bg-page);
   background-image: radial-gradient(
     ellipse 120% 80% at 50% -20%,
@@ -847,18 +863,40 @@ body {
   padding: 0.65rem 0.9rem;
   border-radius: 10px;
   white-space: normal;
+  overflow-wrap: anywhere;
   word-break: break-word;
+  line-break: anywhere;
+  -webkit-font-smoothing: antialiased;
   font-size: 0.95rem;
   line-height: 1.5;
+  font-family: var(--harness-chat-font);
   box-shadow: 0 2px 10px rgba(0, 51, 102, 0.06);
 }
 
 .kb-msg-body {
   white-space: pre-wrap;
+  font-family: var(--harness-chat-font);
 }
 
 .kb-msg-body--md {
   white-space: normal;
+  font-family: var(--harness-chat-font);
+}
+
+.kb-chat-plain {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-break: anywhere;
+  font-family: var(--harness-chat-font);
+}
+
+.kb-emoji-glyph {
+  font-family: var(--harness-emoji-fonts);
+  font-style: normal;
+  font-weight: normal;
+  display: inline;
 }
 
 .kb-msg--user {
@@ -945,6 +983,10 @@ body {
 
 .kb-msg-body--md p {
   margin: 0.45em 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-break: anywhere;
+  font-family: var(--harness-chat-font);
 }
 
 .kb-msg-body--md h1,
@@ -974,10 +1016,21 @@ body {
 .kb-msg-body--md ol {
   margin: 0.4em 0;
   padding-left: 1.35rem;
+  font-family: var(--harness-chat-font);
+  overflow-wrap: anywhere;
+  line-break: anywhere;
 }
 
 .kb-msg-body--md li {
   margin: 0.2em 0;
+  font-family: var(--harness-chat-font);
+  overflow-wrap: anywhere;
+  line-break: anywhere;
+}
+
+.kb-msg-body--md li .kb-emoji-glyph,
+.kb-msg-body--md p .kb-emoji-glyph {
+  font-family: var(--harness-emoji-fonts);
 }
 
 .kb-msg-body--md blockquote {
@@ -1003,7 +1056,8 @@ body {
 }
 
 .kb-msg-body--md code {
-  font-family: ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Consolas, monospace;
+  font-family: ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Consolas, monospace,
+    var(--harness-emoji-fonts);
   font-size: 0.86em;
   padding: 0.12em 0.35em;
   border-radius: 4px;
@@ -1197,7 +1251,7 @@ body {
 .kb-cmd-item-label {
   font-size: 0.82rem;
   font-weight: 700;
-  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-family: ui-monospace, Menlo, Consolas, monospace, var(--harness-emoji-fonts);
   color: var(--navy);
 }
 
@@ -1904,8 +1958,9 @@ body {
   --1c-ink: #000000;
   --1c-muted: #404040;
 
-  --bs-body-font-family: Tahoma, "Segoe UI", Arial, sans-serif;
-  --bs-font-sans-serif: Tahoma, "Segoe UI", Arial, sans-serif;
+  --bs-body-font-family: Tahoma, "Segoe UI", Arial, sans-serif, "Segoe UI Emoji",
+    "Segoe UI Symbol", "Apple Color Emoji", "Noto Color Emoji", emoji;
+  --bs-font-sans-serif: var(--bs-body-font-family);
 
   --bs-body-bg: var(--1c-surface);
   --bs-body-color: var(--1c-ink);
@@ -2318,6 +2373,7 @@ body {
   line-height: 1.45;
   color: inherit;
   font-family: inherit;
+  overflow-wrap: anywhere;
 }
 
 .compose-send {
@@ -2432,7 +2488,7 @@ html[data-palette="taxi"] {
 }
 
 html[data-palette="taxi"] body {
-  font-family: Tahoma, "Segoe UI", Arial, sans-serif;
+  font-family: Tahoma, "Segoe UI", Arial, sans-serif, var(--harness-emoji-fonts);
   background-image: radial-gradient(
     ellipse 120% 80% at 50% -20%,
     rgba(255, 226, 137, 0.14),
@@ -2966,6 +3022,145 @@ window.__HARNESS_DISK = {"config.json": "{\n  \"connection\": {\n    \"provider\
     return out;
   });
 })();
+function harnessNormalizeUnicode(text) {
+  var s = text == null ? "" : String(text);
+  try {
+    if (typeof s.normalize === "function") return s.normalize("NFC");
+  } catch (e) {}
+  return s;
+}
+function harnessSplitGraphemeUnits(text) {
+  var s = harnessNormalizeUnicode(text);
+  if (!s) return [];
+  try {
+    if (typeof Intl !== "undefined" && Intl.Segmenter) {
+      var seg = new Intl.Segmenter(void 0, { granularity: "grapheme" });
+      var out = [];
+      var parts = seg.segment(s);
+      if (parts && typeof parts[Symbol.iterator] === "function") {
+        for (var part of parts) out.push(part.segment);
+        if (out.length) return out;
+      }
+    }
+  } catch (e) {}
+  var m = s.match(/\uD83C[\uDDE6-\uDDFF]\uD83C[\uDDE6-\uDDFF]|[\uD800-\uDBFF][\uDC00-\uDFFF]|[\u2600-\u27BF]|[\uFE0F\u200D]|[^\uD800-\uDFFF]/g);
+  return m || [];
+}
+function harnessCodePointCount(text) {
+  return harnessSplitGraphemeUnits(text).length;
+}
+function harnessIsEmojiGrapheme(unit) {
+  if (!unit || unit === "\u200D" || unit === "\uFE0F") return false;
+  if (unit.length > 2) return true;
+  var cp = unit.codePointAt(0);
+  if (cp >= 127744 && cp <= 129791) return true;
+  if (cp >= 9728 && cp <= 10175) return true;
+  if (cp >= 127462 && cp <= 127487) return true;
+  return false;
+}
+function harnessEmojiDensity(text) {
+  var units = harnessSplitGraphemeUnits(text);
+  if (!units.length) return 0;
+  var n = 0;
+  for (var i = 0; i < units.length; i++) {
+    if (harnessIsEmojiGrapheme(units[i])) n += 1;
+  }
+  return n / units.length;
+}
+function harnessMarkdownBlocksPlainEmoji(text) {
+  var t = String(text);
+  if (t.indexOf("```") >= 0) return true;
+  if (/^#{1,6}\s/m.test(t)) return true;
+  if (/\[[^\]]+\]\([^)]+\)/.test(t)) return true;
+  if (/^\s*>\s/m.test(t)) return true;
+  if (/^\s*\|.+\|/m.test(t)) return true;
+  if (/\*\*.+?\*\*/.test(t) || /__.+?__/.test(t)) return true;
+  if (/`[^`]+`/.test(t)) return true;
+  if (/^---+$/m.test(t)) return true;
+  return false;
+}
+function harnessIsEmojiListBody(text) {
+  var lines = String(text).split(/\n/);
+  var listLines = 0;
+  var emojiListLines = 0;
+  for (var i = 0; i < lines.length; i++) {
+    var line = String(lines[i]).replace(/^\s+|\s+$/g, "");
+    if (!line) continue;
+    if (/^\d+\.\s+/.test(line)) {
+      listLines++;
+      if (harnessEmojiDensity(line) >= 0.12) emojiListLines++;
+    } else if (/^[-*+]\s+/.test(line)) {
+      listLines++;
+      if (harnessEmojiDensity(line) >= 0.25) emojiListLines++;
+    }
+  }
+  return listLines >= 3 && emojiListLines >= listLines * 0.75;
+}
+function harnessShouldUsePlainBubble(text) {
+  var t = harnessNormalizeUnicode(text);
+  if (!String(t).trim()) return false;
+  if (harnessMarkdownBlocksPlainEmoji(t)) return false;
+  if (harnessEmojiDensity(t) >= 0.35) return true;
+  if (harnessIsEmojiListBody(t)) return true;
+  return false;
+}
+function harnessEscapeTextWithEmojiSpans(text) {
+  var units = harnessSplitGraphemeUnits(text);
+  var out = [];
+  var inSpan = false;
+  for (var i = 0; i < units.length; i++) {
+    var u = units[i];
+    if (u === "\n") {
+      if (inSpan) {
+        out.push("</span>");
+        inSpan = false;
+      }
+      out.push("<br>");
+      continue;
+    }
+    var emojiish = harnessIsEmojiGrapheme(u) || u === "\uFE0F";
+    var esc = escapeHtml(u);
+    if (emojiish) {
+      if (!inSpan) {
+        out.push('<span class="kb-emoji-glyph">');
+        inSpan = true;
+      }
+      out.push(esc);
+    } else {
+      if (inSpan) {
+        out.push("</span>");
+        inSpan = false;
+      }
+      out.push(esc);
+    }
+  }
+  if (inSpan) out.push("</span>");
+  return out.join("");
+}
+function harnessInsertBreakHintsForEmoji(text) {
+  var units = harnessSplitGraphemeUnits(text);
+  var out = [];
+  for (var i = 0; i < units.length; i++) {
+    if (i > 0 && harnessIsEmojiGrapheme(units[i]) && harnessIsEmojiGrapheme(units[i - 1])) {
+      out.push("\u200B");
+    }
+    out.push(units[i]);
+  }
+  return out.join("");
+}
+function harnessFormatPlainBubbleHtml(text, breakEmojiRuns) {
+  var norm = harnessNormalizeUnicode(text);
+  var display = breakEmojiRuns ? harnessInsertBreakHintsForEmoji(norm) : norm;
+  return '<p class="kb-chat-plain">' + harnessEscapeTextWithEmojiSpans(display) + "</p>";
+}
+function harnessTruncateByCodePoints(text, maxLen) {
+  var s = harnessNormalizeUnicode(text);
+  var max = Math.max(0, Number(maxLen) || 0);
+  if (!max) return s;
+  var units = harnessSplitGraphemeUnits(s);
+  if (units.length <= max) return s;
+  return units.slice(0, max - 1).join("") + "\u2026";
+}
 /**
  * marked v15.0.12 - a markdown parser
  * Copyright (c) 2011-2025, Christopher Jeffrey. (MIT Licensed)
@@ -18757,7 +18952,7 @@ _\u041F\u0435\u0440\u0435\u0434 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u043E
 
 <figure class="h-chart-wrap">${title}<canvas class="h-chart" data-harness-chart='${payload}'></canvas></figure>`;
     }
-    modelMessage.content = content;
+    modelMessage.content = harnessNormalizeUnicode(content);
     if (chatHistory === history) {
       showStatus("\u041E\u0442\u0432\u0435\u0442 \u043F\u043E\u043B\u0443\u0447\u0435\u043D.", "success");
       persistCurrentSessionSafe();
@@ -18799,7 +18994,7 @@ _\u041F\u0435\u0440\u0435\u0434 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u043E
 async function handleSendPrompt() {
   var _a;
   if (currentAbortController || onboardingActive) return;
-  let promptText = elements.chatInput.value.trim();
+  let promptText = harnessNormalizeUnicode(elements.chatInput.value.trim());
   if (!promptText && stagedFiles.length === 0) {
     showStatus("\u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u043D\u0435 \u043C\u043E\u0436\u0435\u0442 \u0431\u044B\u0442\u044C \u043F\u0443\u0441\u0442\u044B\u043C.", "warning");
     finishComposerTurn();
@@ -18834,7 +19029,7 @@ ${fileData.content}
     });
     fileInfoForPrompt += "\nUser Message:\n";
   }
-  const fullUserContent = fileInfoForPrompt + promptText;
+  const fullUserContent = harnessNormalizeUnicode(fileInfoForPrompt + promptText);
   const agentReady = (_a = window.HarnessAgent) == null ? void 0 : _a.runHarnessAgentTurn;
   if (agentReady || harnessBackendEnabled()) {
     const turn = agentReady ? handleSendPromptAgent(promptText, fullUserContent) : handleSendPrompt1C(promptText, fullUserContent);
@@ -19081,7 +19276,7 @@ function createMessageElement(message) {
       initHarnessCharts(bodyElement);
     });
   } else if (message.role === "user") {
-    bodyElement.textContent = message.content;
+    bodyElement.textContent = harnessNormalizeUnicode(message.content);
   }
   return messageWrapper;
 }
@@ -19166,7 +19361,8 @@ function handleDownloadCodeClick(button) {
   URL.revokeObjectURL(url);
 }
 function escapeHtml(unsafe) {
-  return unsafe.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+  var s = harnessNormalizeUnicode(unsafe);
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
 }
 function harnessIn1cBackend() {
   return window.__1CHarnessBackend === true || new URLSearchParams(window.location.search).get("backend") === "1c";
@@ -19185,12 +19381,15 @@ async function openE1cNavigationLink(url) {
 }
 function formatModelBubbleHtml(content, isStreamingUpdate) {
   if (content && String(content).trim()) {
-    const text = String(content);
+    const text = harnessNormalizeUnicode(content);
     try {
+      if (harnessShouldUsePlainBubble(text)) {
+        return harnessFormatPlainBubbleHtml(text, harnessIn1cBackend());
+      }
       return marked.parse(text);
     } catch (e) {
       if (window.console) console.error(e);
-      return `<p style="white-space: pre-wrap;">${escapeHtml(text)}</p>`;
+      return harnessFormatPlainBubbleHtml(text, false);
     }
   }
   if (isStreamingUpdate) return "";
@@ -19242,7 +19441,7 @@ function deriveSessionTitle() {
   let text = String(userMsg.content || "");
   text = text.replace(/^Attached Files:[\s\S]*?User Message:\n/m, "").trim();
   text = text.split("\n")[0].trim();
-  if (text.length > 42) text = `${text.slice(0, 41)}\u2026`;
+  if (harnessCodePointCount(text) > 42) text = harnessTruncateByCodePoints(text, 42);
   return text || `${DEFAULT_SESSION_NAME} ${(/* @__PURE__ */ new Date()).toLocaleString("ru-RU")}`;
 }
 function persistCurrentSession() {

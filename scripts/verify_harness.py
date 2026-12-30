@@ -133,6 +133,33 @@ def main() -> None:
     for needle in ("headerRebuildMapBtn", "rebuildConfigMapBtn"):
         if needle not in layout_maket:
             raise SystemExit(f"FAIL: СтраницаРазметка missing map rebuild control {needle!r}")
+    styles_maket = (templates / "СтраницаСтили" / "Ext" / "Template.txt").read_text(
+        encoding="utf-8"
+    )
+    if "--harness-emoji-fonts" not in styles_maket or "Segoe UI Emoji" not in styles_maket:
+        raise SystemExit("FAIL: СтраницаСтили missing emoji font stack")
+    if "function harnessNormalizeUnicode" not in script_text:
+        raise SystemExit("FAIL: СтраницаСкрипт missing harnessNormalizeUnicode")
+    for needle in (
+        "function harnessShouldUsePlainBubble",
+        "function harnessFormatPlainBubbleHtml",
+        "function harnessSplitGraphemeUnits",
+        "function harnessIsEmojiListBody",
+        "function harnessEscapeTextWithEmojiSpans",
+        "kb-chat-plain",
+        "kb-emoji-glyph",
+    ):
+        if needle.startswith("function "):
+            if needle not in script_text:
+                raise SystemExit(f"FAIL: СтраницаСкрипт missing {needle}")
+        elif needle not in styles_maket:
+            raise SystemExit(f"FAIL: СтраницаСтили missing {needle!r}")
+    if "function harnessNormalizeUnicodeEs5" not in glue_maket:
+        raise SystemExit("FAIL: МостКлейка missing harnessNormalizeUnicodeEs5")
+    emoji_probe = "👍🙂📦"
+    roundtrip = json.loads(json.dumps({"text": emoji_probe}, ensure_ascii=False))
+    if roundtrip["text"] != emoji_probe:
+        raise SystemExit("FAIL: emoji JSON round-trip broken")
 
     # Optional local runtime workspace (gitignored): refuse accidental secrets in tree.
     local_cfg = ROOT / "workspace" / "config.json"
@@ -202,6 +229,28 @@ def main() -> None:
         raise SystemExit(
             f"FAIL: charset must stay in the first 1024 bytes after glue, got {charset_at}"
         )
+
+    fixture = ROOT / "scripts" / "fixtures" / "s-1798465985406.json"
+    if not fixture.is_file():
+        raise SystemExit(
+            f"FAIL: missing emoji session fixture {fixture} "
+            "(numbered list repro for Windows WebKit)"
+        )
+    emoji_smoke = ROOT / "scripts" / "emoji_render_smoke.mjs"
+    if emoji_smoke.is_file():
+        import subprocess
+
+        proc = subprocess.run(
+            ["node", str(emoji_smoke)],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
+        if proc.returncode != 0:
+            detail = (proc.stderr or proc.stdout or "").strip()
+            raise SystemExit(f"FAIL: emoji_render_smoke.mjs\n{detail}")
+        if "OK: emoji_render_smoke" not in (proc.stdout or ""):
+            raise SystemExit("FAIL: emoji_render_smoke.mjs did not report OK")
 
     print(
         "OK: TextDocument makets, BSL СтрСоединить glue, "
