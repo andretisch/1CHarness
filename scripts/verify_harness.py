@@ -18,9 +18,11 @@ MAKETS = (
     "СтраницаСкрипт",
     "МостКлейка",
 )
+BINARY_MAKETS = ("ШрифтEmoji",)
 
 
 def main() -> None:
+    runpy.run_path(str(ROOT / "scripts" / "sync-emoji-font-maket.py"), run_name="__main__")
     templates = ROOT / "src" / "CHarness1C" / "Templates"
     for name in MAKETS:
         path = templates / name / "Ext" / "Template.txt"
@@ -32,6 +34,18 @@ def main() -> None:
         xml = templates / f"{name}.xml"
         if not xml.is_file():
             raise SystemExit(f"FAIL: missing metadata {xml}")
+    for name in BINARY_MAKETS:
+        path = templates / name / "Ext" / "Template.bin"
+        xml = templates / f"{name}.xml"
+        if not path.is_file():
+            raise SystemExit(f"FAIL: missing binary maket {path}")
+        if path.stat().st_size < 100_000:
+            raise SystemExit(f"FAIL: binary maket too small: {path}")
+        if not xml.is_file():
+            raise SystemExit(f"FAIL: missing metadata {xml}")
+    font_web = ROOT / "web" / "fonts" / "noto-color-emoji.woff2"
+    if not font_web.is_file():
+        raise SystemExit(f"FAIL: missing bundled font {font_web}")
 
     # Seed lives in EPF maket СтраницаДанные (__HARNESS_DISK), not in git workspace/.
     disk_maket = templates / "СтраницаДанные" / "Ext" / "Template.txt"
@@ -138,9 +152,13 @@ def main() -> None:
     )
     if "--harness-emoji-fonts" not in styles_maket or "Segoe UI Emoji" not in styles_maket:
         raise SystemExit("FAIL: СтраницаСтили missing emoji font stack")
-    if "Harness Color Emoji" in styles_maket and '@font-face' in styles_maket:
+    if "Harness Bundled Emoji" not in styles_maket:
+        raise SystemExit("FAIL: СтраницаСтили missing bundled emoji face name")
+    if 'url("web/fonts/noto-color-emoji.woff2")' not in styles_maket:
+        raise SystemExit("FAIL: СтраницаСтили missing @font-face url for bundled emoji")
+    if "Harness Color Emoji" in styles_maket:
         raise SystemExit(
-            "FAIL: remove @font-face Harness Color Emoji (WebKit 605 fallback bug)"
+            "FAIL: remove legacy Harness Color Emoji local() @font-face (WebKit 605 bug)"
         )
     if "function harnessNormalizeUnicode" not in script_text:
         raise SystemExit("FAIL: СтраницаСкрипт missing harnessNormalizeUnicode")
@@ -156,6 +174,7 @@ def main() -> None:
         "function harnessCountPictographic",
         "function harnessSyncEmojiBubbleBodyClass",
         "kb-emoji-glyph",
+        "harness-bundled-emoji",
     ):
         if needle.startswith("function "):
             if needle not in script_text:
@@ -216,6 +235,9 @@ def main() -> None:
         'МаркерКодировки = "<meta charset=""UTF-8"">"',
         "МаркерКодировки + Клейка",
         "КодировкаТекста.UTF8, Истина",
+        "ДвоичныеДанныеШрифтаEmojiНаСервере",
+        "ЗаписатьВебШрифтEmojiЕслиНужно",
+        'ПолучитьМакет("ШрифтEmoji")',
     ):
         if needle not in bsl:
             raise SystemExit(f"FAIL: BSL glue missing {needle!r}")

@@ -11,25 +11,33 @@ import fs from "node:fs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const INDEX = path.join(ROOT, "index.html");
 const FIXTURE = path.join(ROOT, "scripts", "fixtures", "s-1798465985406.json");
-const STORE_COPY = path.resolve(
-  "/cursor/stores/self/uploads/s-1798465985406.json"
-);
+const STORE_COPIES = [
+  path.resolve("/cursor/stores/self/uploads/s-1798465985406 (2).json"),
+  path.resolve("/cursor/stores/self/uploads/s-1798465985406.json"),
+];
 
 const EMOJI_RUN =
   "👍🙂📦🚀✨🎉💡🔥⭐️🌟💖🎁🎯✅❌⚠️🛠️📊📦🐛🧪📝🔧🌐💬🤖🧠";
+const BUNDLED_FACE = "Harness Bundled Emoji";
 
-function loadSessionModelText() {
-  const sources = [FIXTURE, STORE_COPY];
+function loadSessionMessages() {
+  const sources = [FIXTURE, ...STORE_COPIES];
   for (const p of sources) {
     if (!fs.existsSync(p)) continue;
     const data = JSON.parse(fs.readFileSync(p, "utf8"));
-    const msg = (data.messages || []).find((m) => m.role === "model");
-    if (msg && typeof msg.content === "string") {
-      return { content: msg.content, source: p };
+    const byId = (id) =>
+      (data.messages || []).find((m) => m.id === id && typeof m.content === "string");
+    const msg1 = byId("msg-1");
+    const msg3 = byId("msg-3");
+    if (msg1 && msg3) {
+      return { msg1: msg1.content, msg3: msg3.content, source: p };
+    }
+    if (msg1) {
+      return { msg1: msg1.content, msg3: null, source: p };
     }
   }
   throw new Error(
-    `missing session fixture (expected ${FIXTURE} or ${STORE_COPY})`
+    `missing session fixture (expected ${FIXTURE} or store copy with msg-1)`
   );
 }
 
@@ -38,7 +46,7 @@ function sleep(ms) {
 }
 
 async function main() {
-  const { content: listMsg, source } = loadSessionModelText();
+  const { msg1: listMsg, msg3: listMsg3, source } = loadSessionMessages();
 
   if (!fs.existsSync(INDEX)) {
     console.error("FAIL: run scripts/verify_harness.sh first to build index.html");
@@ -126,7 +134,9 @@ async function main() {
       }
       return n;
     }
+    const bundledFace = ${JSON.stringify(BUNDLED_FACE)};
     const listMsg = ${JSON.stringify(listMsg)};
+    const listMsg3 = ${JSON.stringify(listMsg3)};
     const runMsg = ${JSON.stringify(EMOJI_RUN)};
     function check(label, sample, minPictographic, requirePlain) {
       const expectPlain = harnessShouldUsePlainBubble(sample);
@@ -154,8 +164,8 @@ async function main() {
         !markedList &&
         domPict >= minPictographic &&
         sourcePict >= minPictographic &&
-        plainFont.indexOf("Segoe UI Emoji") >= 0 &&
-        glyphFont.indexOf("Segoe UI Emoji") >= 0;
+        plainFont.indexOf(bundledFace) >= 0 &&
+        glyphFont.indexOf(bundledFace) >= 0;
       return {
         label,
         expectPlain,
@@ -169,10 +179,14 @@ async function main() {
         ok,
       };
     }
-    return JSON.stringify([
-      check("session_list_s1798465985406", listMsg, 20, true),
+    const out = [
+      check("session_msg1_s1798465985406", listMsg, 20, true),
       check("emoji_run", runMsg, 20, true),
-    ]);
+    ];
+    if (listMsg3) {
+      out.push(check("session_msg3_s1798465985406", listMsg3, 20, true));
+    }
+    return JSON.stringify(out);
   })()`;
 
   const raw = await evalExpr(script);

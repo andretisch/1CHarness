@@ -42,13 +42,20 @@ html {
 }
 
 :root {
-  --harness-emoji-fonts: "Segoe UI Emoji", "Segoe UI Symbol", "Apple Color Emoji",
-    "Noto Color Emoji", emoji;
-  /* Plain emoji bubbles: emoji font before Tahoma so U+1Fxxx use Segoe on 1C WebKit */
-  --harness-plain-emoji-font: "Segoe UI Emoji", "Segoe UI Symbol", "Apple Color Emoji",
-    "Noto Color Emoji", Tahoma, "Segoe UI", Arial, sans-serif, emoji;
+  --harness-bundled-emoji: "Harness Bundled Emoji";
+  --harness-emoji-fonts: var(--harness-bundled-emoji), "Segoe UI Emoji", "Segoe UI Symbol",
+    "Apple Color Emoji", "Noto Color Emoji", emoji;
+  /* Plain emoji bubbles: bundled emoji first — 1C WebKit often lacks working Segoe UI Emoji */
+  --harness-plain-emoji-font: var(--harness-bundled-emoji), "Segoe UI Emoji", "Segoe UI Symbol",
+    "Apple Color Emoji", "Noto Color Emoji", Tahoma, "Segoe UI", Arial, sans-serif, emoji;
   --harness-chat-font: Tahoma, "Segoe UI", Arial, "Nunito", system-ui, -apple-system,
     Roboto, sans-serif, var(--harness-emoji-fonts);
+}
+
+@font-face {
+  font-family: "Harness Bundled Emoji";
+  src: url("web/fonts/noto-color-emoji.woff2") format("woff2");
+  font-display: swap;
 }
 
 body {
@@ -1034,6 +1041,10 @@ body {
 
 .kb-msg-body--md li .kb-emoji-glyph,
 .kb-msg-body--md p .kb-emoji-glyph {
+  font-family: var(--harness-plain-emoji-font);
+}
+
+.kb-msg--assistant .kb-msg-body {
   font-family: var(--harness-plain-emoji-font);
 }
 
