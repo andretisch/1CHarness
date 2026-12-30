@@ -135,28 +135,36 @@ async function main() {
       const markedList = html.indexOf("<ol") >= 0;
       const d = document.createElement("div");
       d.className = "kb-msg-body kb-msg-body--md";
+      if (expectPlain) d.classList.add("kb-msg-body--emoji");
       d.style.width = "280px";
       d.innerHTML = html;
       document.body.appendChild(d);
       const sourcePict = countPictographic(sample);
       const domPict = countPictographic(d.textContent);
+      const plainEl = d.querySelector(".kb-chat-plain");
+      const plainEmojiMod = html.indexOf("kb-chat-plain--emoji") >= 0;
+      const plainFont = plainEl ? getComputedStyle(plainEl).fontFamily : "";
       const glyphFont = d.querySelector(".kb-emoji-glyph")
         ? getComputedStyle(d.querySelector(".kb-emoji-glyph")).fontFamily
         : "";
       const ok =
         expectPlain === requirePlain &&
         plainUses === requirePlain &&
+        plainEmojiMod === requirePlain &&
         !markedList &&
         domPict >= minPictographic &&
         sourcePict >= minPictographic &&
+        plainFont.indexOf("Segoe UI Emoji") >= 0 &&
         glyphFont.indexOf("Segoe UI Emoji") >= 0;
       return {
         label,
         expectPlain,
         plainUses,
+        plainEmojiMod,
         markedList,
         sourcePict,
         domPict,
+        plainFont,
         glyphFont,
         ok,
       };

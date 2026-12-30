@@ -52,18 +52,13 @@ html {
 }
 
 :root {
-  --harness-emoji-fonts: "Harness Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
-    "Apple Color Emoji", "Noto Color Emoji", emoji;
+  --harness-emoji-fonts: "Segoe UI Emoji", "Segoe UI Symbol", "Apple Color Emoji",
+    "Noto Color Emoji", emoji;
+  /* Plain emoji bubbles: emoji font before Tahoma so U+1Fxxx use Segoe on 1C WebKit */
+  --harness-plain-emoji-font: "Segoe UI Emoji", "Segoe UI Symbol", "Apple Color Emoji",
+    "Noto Color Emoji", Tahoma, "Segoe UI", Arial, sans-serif, emoji;
   --harness-chat-font: Tahoma, "Segoe UI", Arial, "Nunito", system-ui, -apple-system,
     Roboto, sans-serif, var(--harness-emoji-fonts);
-}
-
-@font-face {
-  font-family: "Harness Color Emoji";
-  src: local("Segoe UI Emoji"), local("Segoe UI Symbol"), local("Apple Color Emoji"),
-    local("Noto Color Emoji");
-  unicode-range: U+1F300-1FAFF, U+1F1E6-1F1FF, U+2600-27BF, U+FE0F;
-  font-display: swap;
 }
 
 body {
@@ -883,17 +878,31 @@ body {
   font-family: var(--harness-chat-font);
 }
 
-.kb-chat-plain {
+.kb-chat-plain,
+.kb-chat-plain--emoji {
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   word-break: break-word;
   line-break: anywhere;
-  font-family: var(--harness-chat-font);
+  font-family: var(--harness-plain-emoji-font);
+  font-style: normal;
+  font-weight: normal;
+}
+
+.kb-msg-body--emoji {
+  font-family: var(--harness-plain-emoji-font);
+}
+
+.kb-msg-body--emoji.kb-msg-body--md ol,
+.kb-msg-body--emoji.kb-msg-body--md ul,
+.kb-msg-body--emoji.kb-msg-body--md li,
+.kb-msg-body--emoji.kb-msg-body--md p {
+  font-family: var(--harness-plain-emoji-font);
 }
 
 .kb-emoji-glyph {
-  font-family: var(--harness-emoji-fonts);
+  font-family: var(--harness-plain-emoji-font);
   font-style: normal;
   font-weight: normal;
   display: inline;
@@ -1030,7 +1039,13 @@ body {
 
 .kb-msg-body--md li .kb-emoji-glyph,
 .kb-msg-body--md p .kb-emoji-glyph {
-  font-family: var(--harness-emoji-fonts);
+  font-family: var(--harness-plain-emoji-font);
+}
+
+.kb-msg--assistant .kb-msg-body--md ol,
+.kb-msg--assistant .kb-msg-body--md ul,
+.kb-msg--assistant .kb-msg-body--md li {
+  font-family: var(--harness-plain-emoji-font);
 }
 
 .kb-msg-body--md blockquote {
@@ -3049,8 +3064,26 @@ function harnessSplitGraphemeUnits(text) {
 function harnessCodePointCount(text) {
   return harnessSplitGraphemeUnits(text).length;
 }
+var harnessPictographicReCache = null;
+var harnessPictographicReOk = false;
+function harnessPictographicRe() {
+  if (harnessPictographicReCache !== null) return harnessPictographicReOk ? harnessPictographicReCache : null;
+  harnessPictographicReCache = null;
+  harnessPictographicReOk = false;
+  try {
+    var re = /\p{Extended_Pictographic}/u;
+    if (re.test("\uD83D\uDE80")) {
+      harnessPictographicReCache = re;
+      harnessPictographicReOk = true;
+    }
+  } catch (e) {}
+  return harnessPictographicReOk ? harnessPictographicReCache : null;
+}
 function harnessIsEmojiGrapheme(unit) {
-  if (!unit || unit === "\u200D" || unit === "\uFE0F") return false;
+  if (!unit || unit === "\u200D") return false;
+  if (unit === "\uFE0F") return true;
+  var re = harnessPictographicRe();
+  if (re && re.test(unit)) return true;
   if (unit.length > 2) return true;
   var cp = unit.codePointAt(0);
   if (cp >= 127744 && cp <= 129791) return true;
@@ -3058,14 +3091,30 @@ function harnessIsEmojiGrapheme(unit) {
   if (cp >= 127462 && cp <= 127487) return true;
   return false;
 }
-function harnessEmojiDensity(text) {
-  var units = harnessSplitGraphemeUnits(text);
-  if (!units.length) return 0;
+function harnessCountPictographic(text) {
+  var s = harnessNormalizeUnicode(text);
+  if (!s) return 0;
+  var re = harnessPictographicRe();
   var n = 0;
+  try {
+    if (re && typeof Intl !== "undefined" && Intl.Segmenter) {
+      var seg = new Intl.Segmenter(void 0, { granularity: "grapheme" });
+      for (var part of seg.segment(s)) {
+        if (re.test(part.segment)) n += 1;
+      }
+      return n;
+    }
+  } catch (e) {}
+  var units = harnessSplitGraphemeUnits(s);
   for (var i = 0; i < units.length; i++) {
     if (harnessIsEmojiGrapheme(units[i])) n += 1;
   }
-  return n / units.length;
+  return n;
+}
+function harnessEmojiDensity(text) {
+  var units = harnessSplitGraphemeUnits(text);
+  if (!units.length) return 0;
+  return harnessCountPictographic(text) / units.length;
 }
 function harnessMarkdownBlocksPlainEmoji(text) {
   var t = String(text);
@@ -3088,10 +3137,13 @@ function harnessIsEmojiListBody(text) {
     if (!line) continue;
     if (/^\d+\.\s+/.test(line)) {
       listLines++;
-      if (harnessEmojiDensity(line) >= 0.12) emojiListLines++;
+      var numberedRest = line.replace(/^\d+\.\s+/, "");
+      if (harnessCountPictographic(numberedRest) >= 1 || harnessEmojiDensity(line) >= 0.08) {
+        emojiListLines++;
+      }
     } else if (/^[-*+]\s+/.test(line)) {
       listLines++;
-      if (harnessEmojiDensity(line) >= 0.25) emojiListLines++;
+      if (harnessCountPictographic(line) >= 1 || harnessEmojiDensity(line) >= 0.15) emojiListLines++;
     }
   }
   return listLines >= 3 && emojiListLines >= listLines * 0.75;
@@ -3151,7 +3203,15 @@ function harnessInsertBreakHintsForEmoji(text) {
 function harnessFormatPlainBubbleHtml(text, breakEmojiRuns) {
   var norm = harnessNormalizeUnicode(text);
   var display = breakEmojiRuns ? harnessInsertBreakHintsForEmoji(norm) : norm;
-  return '<p class="kb-chat-plain">' + harnessEscapeTextWithEmojiSpans(display) + "</p>";
+  return '<p class="kb-chat-plain kb-chat-plain--emoji">' + harnessEscapeTextWithEmojiSpans(display) + "</p>";
+}
+function harnessSyncEmojiBubbleBodyClass(bodyEl, content) {
+  if (!bodyEl || !bodyEl.classList) return;
+  var plain = false;
+  try {
+    plain = harnessShouldUsePlainBubble(harnessNormalizeUnicode(content || ""));
+  } catch (e) {}
+  bodyEl.classList.toggle("kb-msg-body--emoji", plain);
 }
 function harnessTruncateByCodePoints(text, maxLen) {
   var s = harnessNormalizeUnicode(text);
@@ -19252,6 +19312,7 @@ function createMessageElement(message) {
   messageWrapper.innerHTML = `<div class="kb-msg-label">${label}</div><div class="${bodyClass}"></div>`;
   const bodyElement = messageWrapper.querySelector(".kb-msg-body");
   if (message.role === "model") {
+    harnessSyncEmojiBubbleBodyClass(bodyElement, message.content);
     bodyElement.innerHTML = formatModelBubbleHtml(message.content, false);
     if (((_a = message.harnessInteractive) == null ? void 0 : _a.type) === "mapBuild") {
       const actions = document.createElement("div");
@@ -19310,6 +19371,7 @@ function updateModelBubbleContent(messageId, newContent, isStreamingUpdate = fal
     return;
   }
   destroyHarnessCharts(messageDiv);
+  harnessSyncEmojiBubbleBodyClass(messageDiv, newContent);
   messageDiv.innerHTML = formatModelBubbleHtml(newContent, isStreamingUpdate);
   try {
     addCodeActionsToBubble(messageDiv);

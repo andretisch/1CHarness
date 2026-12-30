@@ -138,6 +138,10 @@ def main() -> None:
     )
     if "--harness-emoji-fonts" not in styles_maket or "Segoe UI Emoji" not in styles_maket:
         raise SystemExit("FAIL: СтраницаСтили missing emoji font stack")
+    if "Harness Color Emoji" in styles_maket and '@font-face' in styles_maket:
+        raise SystemExit(
+            "FAIL: remove @font-face Harness Color Emoji (WebKit 605 fallback bug)"
+        )
     if "function harnessNormalizeUnicode" not in script_text:
         raise SystemExit("FAIL: СтраницаСкрипт missing harnessNormalizeUnicode")
     for needle in (
@@ -147,6 +151,10 @@ def main() -> None:
         "function harnessIsEmojiListBody",
         "function harnessEscapeTextWithEmojiSpans",
         "kb-chat-plain",
+        "kb-chat-plain--emoji",
+        "harness-plain-emoji-font",
+        "function harnessCountPictographic",
+        "function harnessSyncEmojiBubbleBodyClass",
         "kb-emoji-glyph",
     ):
         if needle.startswith("function "):
