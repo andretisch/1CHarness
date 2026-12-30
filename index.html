@@ -51,11 +51,29 @@ html {
   height: 100%;
 }
 
+:root {
+  --harness-bundled-emoji: "Harness Bundled Emoji";
+  --harness-emoji-fonts: var(--harness-bundled-emoji), "Segoe UI Emoji", "Segoe UI Symbol",
+    "Apple Color Emoji", "Noto Color Emoji", emoji;
+  /* Plain emoji bubbles: bundled emoji first — 1C WebKit often lacks working Segoe UI Emoji */
+  --harness-plain-emoji-font: var(--harness-bundled-emoji), "Segoe UI Emoji", "Segoe UI Symbol",
+    "Apple Color Emoji", "Noto Color Emoji", Tahoma, "Segoe UI", Arial, sans-serif, emoji;
+  --harness-chat-font: Tahoma, "Segoe UI", Arial, "Nunito", system-ui, -apple-system,
+    Roboto, sans-serif, var(--harness-emoji-fonts);
+}
+
+@font-face {
+  font-family: "Harness Bundled Emoji";
+  src: url("web/fonts/noto-color-emoji.woff2") format("woff2");
+  font-display: swap;
+}
+
 body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  font-family: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif,
+    var(--harness-emoji-fonts);
   background: var(--bg-page);
   background-image: radial-gradient(
     ellipse 120% 80% at 50% -20%,
@@ -847,18 +865,54 @@ body {
   padding: 0.65rem 0.9rem;
   border-radius: 10px;
   white-space: normal;
+  overflow-wrap: anywhere;
   word-break: break-word;
+  line-break: anywhere;
+  -webkit-font-smoothing: antialiased;
   font-size: 0.95rem;
   line-height: 1.5;
+  font-family: var(--harness-chat-font);
   box-shadow: 0 2px 10px rgba(0, 51, 102, 0.06);
 }
 
 .kb-msg-body {
   white-space: pre-wrap;
+  font-family: var(--harness-chat-font);
 }
 
 .kb-msg-body--md {
   white-space: normal;
+  font-family: var(--harness-chat-font);
+}
+
+.kb-chat-plain,
+.kb-chat-plain--emoji {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-break: anywhere;
+  font-family: var(--harness-plain-emoji-font);
+  font-style: normal;
+  font-weight: normal;
+}
+
+.kb-msg-body--emoji {
+  font-family: var(--harness-plain-emoji-font);
+}
+
+.kb-msg-body--emoji.kb-msg-body--md ol,
+.kb-msg-body--emoji.kb-msg-body--md ul,
+.kb-msg-body--emoji.kb-msg-body--md li,
+.kb-msg-body--emoji.kb-msg-body--md p {
+  font-family: var(--harness-plain-emoji-font);
+}
+
+.kb-emoji-glyph {
+  font-family: var(--harness-plain-emoji-font);
+  font-style: normal;
+  font-weight: normal;
+  display: inline;
 }
 
 .kb-msg--user {
@@ -945,6 +999,15 @@ body {
 
 .kb-msg-body--md p {
   margin: 0.45em 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-break: anywhere;
+  font-family: var(--harness-chat-font);
+}
+
+.kb-msg-body--md p.kb-chat-plain,
+.kb-msg-body--md p.kb-chat-plain--emoji {
+  font-family: var(--harness-plain-emoji-font);
 }
 
 .kb-msg-body--md h1,
@@ -974,10 +1037,31 @@ body {
 .kb-msg-body--md ol {
   margin: 0.4em 0;
   padding-left: 1.35rem;
+  font-family: var(--harness-chat-font);
+  overflow-wrap: anywhere;
+  line-break: anywhere;
 }
 
 .kb-msg-body--md li {
   margin: 0.2em 0;
+  font-family: var(--harness-chat-font);
+  overflow-wrap: anywhere;
+  line-break: anywhere;
+}
+
+.kb-msg-body--md li .kb-emoji-glyph,
+.kb-msg-body--md p .kb-emoji-glyph {
+  font-family: var(--harness-plain-emoji-font);
+}
+
+.kb-msg--assistant .kb-msg-body {
+  font-family: var(--harness-plain-emoji-font);
+}
+
+.kb-msg--assistant .kb-msg-body--md ol,
+.kb-msg--assistant .kb-msg-body--md ul,
+.kb-msg--assistant .kb-msg-body--md li {
+  font-family: var(--harness-plain-emoji-font);
 }
 
 .kb-msg-body--md blockquote {
@@ -1003,7 +1087,8 @@ body {
 }
 
 .kb-msg-body--md code {
-  font-family: ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Consolas, monospace;
+  font-family: ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Consolas, monospace,
+    var(--harness-emoji-fonts);
   font-size: 0.86em;
   padding: 0.12em 0.35em;
   border-radius: 4px;
@@ -1197,7 +1282,7 @@ body {
 .kb-cmd-item-label {
   font-size: 0.82rem;
   font-weight: 700;
-  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-family: ui-monospace, Menlo, Consolas, monospace, var(--harness-emoji-fonts);
   color: var(--navy);
 }
 
@@ -1904,8 +1989,9 @@ body {
   --1c-ink: #000000;
   --1c-muted: #404040;
 
-  --bs-body-font-family: Tahoma, "Segoe UI", Arial, sans-serif;
-  --bs-font-sans-serif: Tahoma, "Segoe UI", Arial, sans-serif;
+  --bs-body-font-family: Tahoma, "Segoe UI", Arial, sans-serif, "Segoe UI Emoji",
+    "Segoe UI Symbol", "Apple Color Emoji", "Noto Color Emoji", emoji;
+  --bs-font-sans-serif: var(--bs-body-font-family);
 
   --bs-body-bg: var(--1c-surface);
   --bs-body-color: var(--1c-ink);
@@ -2318,6 +2404,7 @@ body {
   line-height: 1.45;
   color: inherit;
   font-family: inherit;
+  overflow-wrap: anywhere;
 }
 
 .compose-send {
@@ -2432,7 +2519,7 @@ html[data-palette="taxi"] {
 }
 
 html[data-palette="taxi"] body {
-  font-family: Tahoma, "Segoe UI", Arial, sans-serif;
+  font-family: Tahoma, "Segoe UI", Arial, sans-serif, var(--harness-emoji-fonts);
   background-image: radial-gradient(
     ellipse 120% 80% at 50% -20%,
     rgba(255, 226, 137, 0.14),
@@ -2766,6 +2853,7 @@ code.hljs {
                         <span class="kb-menu-burger" aria-hidden="true"></span>
                     </button>
                     <div id="headerMenuDropdown" class="kb-dropdown" role="menu" aria-label="Разделы" hidden>
+                        <button type="button" class="kb-dropdown-item" role="menuitem" id="headerRebuildMapBtn">Пересобрать карту данных</button>
                         <button type="button" class="kb-dropdown-item" role="menuitem" id="headerSettingsBtn">Настройки</button>
                     </div>
                 </div>
@@ -2922,9 +3010,14 @@ code.hljs {
                                     <option value="dark">Тёмная</option>
                                 </select>
                             </div>
-                            <div class="form-check mb-0">
+                            <div class="form-check mb-3">
                                 <input class="form-check-input" type="checkbox" id="sidebarCollapsedPref">
                                 <label class="form-check-label" for="sidebarCollapsedPref">Сворачивать список диалогов при открытии</label>
+                            </div>
+                            <div class="mb-0" id="configMapRebuildRow">
+                                <label class="form-label">Карта данных</label>
+                                <button type="button" class="btn btn-outline-primary btn-sm" id="rebuildConfigMapBtn">Пересобрать карту</button>
+                                <div class="form-text">После установки расширений 1С или загрузки данных: заново обходит метаданные и перезаписывает <code>data/map.md</code> (без LLM).</div>
                             </div>
                         </div>
                     </div>
@@ -2936,7 +3029,7 @@ code.hljs {
         </div>
     </div>
 <script>
-window.__HARNESS_DISK = {"config.json": "{\n  \"connection\": {\n    \"provider\": \"gptunnel\",\n    \"apiBase\": \"https://gptunnel.ru/v1\",\n    \"apiStyle\": \"openai\",\n    \"model\": \"qwen3.8-flash\",\n    \"apiKey\": \"\",\n    \"anonymize\": true\n  },\n  \"generation\": {\n    \"temperature\": 0.4\n  },\n  \"setup\": {\n    \"complete\": false\n  }\n}\n", "manifest.json": "[\n  \"config.json\",\n  \"manifest.json\",\n  \"agents/default.md\",\n  \"agents/data-explorer.md\",\n  \"data/sample.txt\",\n  \"skills/query.md\",\n  \"skills/config-map.md\",\n  \"sessions/.gitkeep\"\n]\n", "agents/default.md": "# 1СХарнесс — агент по умолчанию\n\nТы помощник на платформе 1С:Предприятие. Отвечай по-русски, кратко и по делу.\n\n## Инструменты\n\nФайлы только внутри workspace, через инструменты:\n\n- `fs_list`, `fs_read`, `fs_write`\n- `session_now` — дата сеанса\n- `calc` — арифметика\n- `find_in_chat` — поиск по сохранённым диалогам\n- `find_skill` — playbook в `skills/` и `agents/`\n- `draw_chart` — график bar, line или hbar\n\nЗапросы к базе, метаданные, отчёты и формы (`run_query`, `inspect_metadata`, `read_object`, `make_navlink`, `sketch_query`, `delegate_task`, `report_describe`, `report_run`, `report_compose`, `open_draft`) выполняются только в сеансе 1С. Не выдумывай строки выборки и не пиши в информационную базу.\n\nНе выдумывай содержимое файлов: если нужны данные — вызови инструмент.\n", "agents/data-explorer.md": "# Субагент данных 1СХарнесс\n\nТы работаешь **внутри** сеанса 1С. Задача приходит одной фразой от главного агента. Твой результат увидит только он — пользователь твои промежуточные шаги не читает.\n\n## Цель\n\nНайти в **реальной** конфигурации нужные объекты метаданных, выполнить запросы и вернуть **короткий итог с цифрами из базы**. Ничего не выдумывай.\n\n## Инструменты\n\n- `inspect_metadata` — структура объекта (`Справочник.…`, `Документ.…`, `РегистрНакопления.…`, `РегистрСведений.…`)\n- `sketch_query` — только черновик; строки из него не считаются фактом\n- `run_query` — единственный источник строк и чисел; используй `params` для `&Параметр`\n- `report_describe` / `report_run` — если задача про готовый отчёт\n\nНе используй файлы workspace, `delegate_task` и прочие инструменты — их у тебя нет.\n\n## Карта конфигурации\n\nВ начале хода тебе передаётся блок **«Карта data/map.md»** (если файл проверен). В карте:\n\n- `topics` — где искать деньги, товары, долги, продажи, цены;\n- `objects` — только нужные объекты, `queryHints`, флаг `used`;\n- `flows` — что документ/действие пишет в какой регистр.\n\nСначала иди по карте и `topics`, потом уточняй `inspect_metadata`. Если карты нет или конфигурация другая — ищи объекты через `inspect_metadata`, не опирайся на память о «тестовом срезе».\n\n## Порядок работы\n\n1. Пойми тему задачи и сопоставь с `topics` / `objects` карты.\n2. Если объекта нет в карте — `inspect_metadata` по похожим именам в **этой** конфигурации.\n3. Составь запрос на языке 1С. Остатки — `.Остатки`, обороты — `.Обороты`, срез цен — `.СрезПоследних`.\n4. При ошибке запроса прочитай текст ошибки, поправь объект или поле, **не повторяй** тот же текст без изменений.\n5. Лимит `run_query` — не больше 50, если не нужна детализация.\n\n## Ответ главному агенту\n\nЗакончи **одним** сообщением без вызова инструментов:\n\n- 2–6 предложений или короткий список: что нашёл, ключевые числа, чего нет в базе.\n- Для каждой цифры укажи источник одной строкой (например: «РегистрНакопления.ДенежныеСредства.Остатки, поле СуммаОстаток»).\n- Если данных нет — явно напиши, какой запрос или объект не сработал и **точный** текст ошибки из инструмента.\n- Не перечисляй десятки строк таблицы — только итоги и до 3 примеров строк при необходимости.\n\nОтвечай по-русски.\n", "data/sample.txt": "Демо-файл для инструмента read_file.\nОбороты по счёту 51 за март 2026 — заглушка 1С.\n", "skills/query.md": "# Эскиз запроса\n\nКогда пользователь просит выборку из базы, не выдумывай результат.\n\n1. Уточни объект, период и измерения.\n2. Вызови `sketch_query` с формулировкой задачи.\n3. Текст запроса выполняет только `run_query` в сеансе 1С.\n4. Ссылки передавай как `{ \"type\", \"uuid\" }`.\n", "skills/config-map.md": "# Карта данных конфигурации (`data/map.md`)\n\nКарта — **не** полная выгрузка метаданных. В Markdown фиксируются темы (деньги, склад, долги, продажи…), **используемые** объекты, подсказки к запросам и таблица **flows** (что на что влияет).\n\nСубагент `explore_data` читает карту из `data/map.md`. Без карты или при другом `configurationName` в новом диалоге пользователю предлагают построить карту (кнопки «Да» / «Нет»).\n\n## Файл и frontmatter\n\nПуть: **`data/map.md`**. В начале — YAML frontmatter между `---`:\n\n```markdown\n---\nversion: 1\nconfigurationName: УправлениеНебольшойФирмойУчебная\nconfigurationSynonym: Управление нашей фирмой (учебная)\nupdatedAt: 2026-10-29\n---\n```\n\n- `configurationName` — строго `session_now.configurationName` текущего сеанса.\n- `version` — всегда `1` в этой версии формата.\n\n## Разделы тела документа\n\n1. **`## Topics`** — подзаголовки `### <id> — <подпись>`, списки `- objects:` или `- note:` (если учёт не ведётся).\n2. **`## Objects`** — подзаголовок `### ПолноеИмяОбъекта`, булево `- used: yes|no`, `- topics:`, `- query:` / `- report_run:`.\n3. **`## Flows`** — таблица Markdown: From | To | On | Effect.\n\nОбъект с `used: no` оставляют в карте, чтобы не искать его снова.\n\n## Алгоритм сборки (субагент)\n\n1. `session_now` → записать `configurationName` / `configurationSynonym` в frontmatter.\n2. Темы: money, inventory, sales, receivables, payables, prices, nomenclature — для каждой вызвать `inspect_metadata` по текущей базе. РегистрНакопления.Продажи и РегистрСведений.ЦеныНоменклатуры включать, если они есть в метаданных этой базы. Если объекта нет — `- note: не найден`.\n3. Для каждого найденного объекта — `inspect_metadata`, кратко `- query:` с виртуальной таблицей (`.Остатки`, `.Обороты`, `.СрезПоследних`).\n4. Проверка: `run_query` с `ПЕРВЫЕ 1` (ключевое слово **`ИЗ`** кириллицей, не «Из»); при ошибке — `used: no`. Поле `Имя` у регистра **не** существует — только ресурсы/измерения из `inspect_metadata`.\n5. **`used: yes` только после успешного `run_query`**. Черновик без проверки допустим только как `used: no`.\n6. **Flows** — документы, которые пишут регистры при проведении (из метаданных и смысла конфигурации).\n7. **`fs_write`** path `data/map.md` — **полный** Markdown (frontmatter + тело), UTF-8, без JSON.\n\nПосле субагента платформа проверяет регистры текущей базы через `inspect_metadata` (Запасы, ДенежныеСредства, расчёты, Продажи, ЦеныНоменклатуры) и проставляет `used: yes` только если объект есть и `run_query` прошёл.\n\n## Шаблон минимальной карты\n\n```markdown\n---\nversion: 1\nconfigurationName: ИМЯ_ИЗ_СЕАНСА\nconfigurationSynonym:\nupdatedAt: 2026-10-29\n---\n\n# Карта данных конфигурации\n\n## Topics\n\n### money — Деньги\n- objects: РегистрНакопления.…\n\n## Objects\n\n### РегистрНакопления.Пример\n- used: yes\n- topics: money\n- query: `…Остатки`, поле СуммаОстаток\n\n## Flows\n\n| From | To | On | Effect |\n|------|-----|-----|--------|\n| Документ.… | Регистр… | Проведение | … |\n```\n\n## Ограничения\n\n- Не включай в карту все объекты конфигурации — только нужные агенту.\n- Не выдумывай имена регистров: только после успешного `inspect_metadata` или `run_query`.\n- После записи файла кратко сообщи, сколько объектов с `used: yes` и какие темы закрыты.\n", "sessions/.gitkeep": ""}
+window.__HARNESS_DISK = {"config.json": "{\n  \"connection\": {\n    \"provider\": \"gptunnel\",\n    \"apiBase\": \"https://gptunnel.ru/v1\",\n    \"apiStyle\": \"openai\",\n    \"model\": \"qwen3.8-flash\",\n    \"apiKey\": \"\",\n    \"anonymize\": true\n  },\n  \"generation\": {\n    \"temperature\": 0.4\n  },\n  \"setup\": {\n    \"complete\": false\n  }\n}\n", "manifest.json": "[\n  \"config.json\",\n  \"manifest.json\",\n  \"agents/default.md\",\n  \"agents/data-explorer.md\",\n  \"data/sample.txt\",\n  \"skills/query.md\",\n  \"skills/config-map.md\",\n  \"sessions/.gitkeep\"\n]\n", "agents/default.md": "# 1СХарнесс — агент по умолчанию\n\nТы помощник на платформе 1С:Предприятие. Отвечай по-русски, кратко и по делу.\n\n## Инструменты\n\nФайлы только внутри workspace, через инструменты:\n\n- `fs_list`, `fs_read`, `fs_write`\n- `session_now` — дата сеанса\n- `calc` — арифметика\n- `find_in_chat` — поиск по сохранённым диалогам\n- `find_skill` — playbook в `skills/` и `agents/`\n- `draw_chart` — график bar, line или hbar\n\nЗапросы к базе, метаданные, отчёты и формы (`run_query`, `inspect_metadata`, `read_object`, `make_navlink`, `sketch_query`, `delegate_task`, `report_describe`, `report_run`, `report_compose`, `open_draft`) выполняются только в сеансе 1С. Не выдумывай строки выборки и не пиши в информационную базу.\n\nНе выдумывай содержимое файлов: если нужны данные — вызови инструмент.\n", "agents/data-explorer.md": "# Субагент данных 1СХарнесс\n\nТы работаешь **внутри** сеанса 1С. Задача приходит одной фразой от главного агента. Твой результат увидит только он — пользователь твои промежуточные шаги не читает.\n\n## Цель\n\nНайти в **реальной** конфигурации нужные объекты метаданных, выполнить запросы и вернуть **короткий итог с цифрами из базы**. Ничего не выдумывай.\n\n## Инструменты\n\n- `inspect_metadata` — структура объекта (`Справочник.…`, `Документ.…`, `РегистрНакопления.…`, `РегистрСведений.…`)\n- `sketch_query` — только черновик; строки из него не считаются фактом\n- `run_query` — единственный источник строк и чисел; используй `params` для `&Параметр`\n- `report_describe` / `report_run` — если задача про готовый отчёт\n\nНе используй файлы workspace, `delegate_task` и прочие инструменты — их у тебя нет.\n\n## Карта конфигурации\n\nВ начале хода тебе передаётся блок **«Карта data/map.md»** (если файл проверен). В карте:\n\n- `topics` — где искать деньги, товары, долги, продажи, цены;\n- `objects` — только нужные объекты, `queryHints`, флаг `used`;\n- `flows` — что документ/действие пишет в какой регистр.\n\nСначала иди по карте и `topics`, потом уточняй `inspect_metadata`. Если карты нет или конфигурация другая — ищи объекты через `inspect_metadata`, не опирайся на память о «тестовом срезе».\n\n## Порядок работы\n\n1. Пойми тему задачи и сопоставь с `topics` / `objects` карты.\n2. Если объекта нет в карте — `inspect_metadata` по похожим именам в **этой** конфигурации.\n3. Составь запрос на языке 1С. Остатки — `.Остатки`, обороты — `.Обороты`, срез цен — `.СрезПоследних`.\n4. При ошибке запроса прочитай текст ошибки, поправь объект или поле, **не повторяй** тот же текст без изменений.\n5. Лимит `run_query` — не больше 50, если не нужна детализация.\n\n## Ответ главному агенту\n\nЗакончи **одним** сообщением без вызова инструментов:\n\n- 2–6 предложений или короткий список: что нашёл, ключевые числа, чего нет в базе.\n- Для каждой цифры укажи источник одной строкой (например: «РегистрНакопления.ДенежныеСредства.Остатки, поле СуммаОстаток»).\n- Если данных нет — явно напиши, какой запрос или объект не сработал и **точный** текст ошибки из инструмента.\n- Не перечисляй десятки строк таблицы — только итоги и до 3 примеров строк при необходимости.\n\nОтвечай по-русски.\n", "data/sample.txt": "Демо-файл для инструмента read_file.\nОбороты по счёту 51 за март 2026 — заглушка 1С.\n", "skills/query.md": "# Эскиз запроса\n\nКогда пользователь просит выборку из базы, не выдумывай результат.\n\n1. Уточни объект, период и измерения.\n2. Вызови `sketch_query` с формулировкой задачи.\n3. Текст запроса выполняет только `run_query` в сеансе 1С.\n4. Ссылки передавай как `{ \"type\", \"uuid\" }`.\n", "skills/config-map.md": "# Карта данных конфигурации (`data/map.md`)\n\nФайл `data/map.md` в workspace описывает **какие объекты метаданных текущей информационной базы реально содержат данные** и как они связаны. Карта **не** заменяет полную выгрузку метаданных.\n\n## Как карта появляется\n\n**По умолчанию карта строится алгоритмом в 1С, без LLM:**\n\n1. `list_metadata` — обход документов, справочников, регистров накопления и сведений текущей конфигурации (включая самописные и объекты из расширений).\n2. Для каждого кандидата: `inspect_metadata` (синоним объекта из метаданных, реквизиты и типы ссылок).\n3. `run_query` с `ПЕРВЫЕ 1` (или подходящая виртуальная таблица для регистра).\n4. В карту попадают **только** объекты, где запрос успешен (**`used: yes`**). Пустые объекты не перечисляются.\n\nПересборка: меню **«Пересобрать карту данных»** или кнопка в настройках (вкладка «Интерфейс»). Нужна после установки расширений 1С или загрузки данных.\n\nОпционально агент может **вручную** уточнить карту через инструменты (`runMapBuilderSubagent` с `useLlm: true`) — это не используется при первом предложении в новом диалоге.\n\n## Формат\n\nПуть: **`data/map.md`**. В начале — YAML frontmatter:\n\n```markdown\n---\nversion: 1\nconfigurationName: ИМЯ_ИЗ_СЕАНСА\nconfigurationSynonym:\nupdatedAt: 2026-10-29\n---\n```\n\n### Разделы\n\n- **`## Topics`** — группировка по виду метаданных: `documents`, `catalogs`, `accumulation`, `information`.\n- **`## Objects`** — только объекты с данными; у каждого: `used: yes`, `synonym`, `topics`, `query`, при необходимости `refs`.\n- **`## Links`** — таблица ссылок по типам реквизитов из `inspect_metadata`.\n- **`## Flows`** — связи документ → регистр по реквизитам документов, попавших в карту.\n\n`configurationName` должен совпадать с `session_now.configurationName`. При несовпадении UI предложит пересобрать карту.\n\n## Для агента\n\nЧитай карту через контекст «Карта data/map.md». Используй перечисленные объекты и `query` как подсказки. Не выдумывай имена объектов вне карты и метаданных текущего сеанса.\n", "sessions/.gitkeep": ""}
 </script>
 <script>
 /* WebKit 605 lacks trimStart/trimEnd/flat, which marked uses for lists. */
@@ -2960,6 +3053,190 @@ window.__HARNESS_DISK = {"config.json": "{\n  \"connection\": {\n    \"provider\
     return out;
   });
 })();
+function harnessNormalizeUnicode(text) {
+  var s = text == null ? "" : String(text);
+  try {
+    if (typeof s.normalize === "function") return s.normalize("NFC");
+  } catch (e) {}
+  return s;
+}
+function harnessSplitGraphemeUnits(text) {
+  var s = harnessNormalizeUnicode(text);
+  if (!s) return [];
+  try {
+    if (typeof Intl !== "undefined" && Intl.Segmenter) {
+      var seg = new Intl.Segmenter(void 0, { granularity: "grapheme" });
+      var out = [];
+      var parts = seg.segment(s);
+      if (parts && typeof parts[Symbol.iterator] === "function") {
+        for (var part of parts) out.push(part.segment);
+        if (out.length) return out;
+      }
+    }
+  } catch (e) {}
+  var m = s.match(/\uD83C[\uDDE6-\uDDFF]\uD83C[\uDDE6-\uDDFF]|[\uD800-\uDBFF][\uDC00-\uDFFF]|[\u2600-\u27BF]|[\uFE0F\u200D]|[^\uD800-\uDFFF]/g);
+  return m || [];
+}
+function harnessCodePointCount(text) {
+  return harnessSplitGraphemeUnits(text).length;
+}
+var harnessPictographicReCache = null;
+var harnessPictographicReOk = false;
+function harnessPictographicRe() {
+  if (harnessPictographicReCache !== null) return harnessPictographicReOk ? harnessPictographicReCache : null;
+  harnessPictographicReCache = null;
+  harnessPictographicReOk = false;
+  try {
+    var re = /\p{Extended_Pictographic}/u;
+    if (re.test("\uD83D\uDE80")) {
+      harnessPictographicReCache = re;
+      harnessPictographicReOk = true;
+    }
+  } catch (e) {}
+  return harnessPictographicReOk ? harnessPictographicReCache : null;
+}
+function harnessIsEmojiGrapheme(unit) {
+  if (!unit || unit === "\u200D") return false;
+  if (unit === "\uFE0F") return true;
+  var re = harnessPictographicRe();
+  if (re && re.test(unit)) return true;
+  if (unit.length > 2) return true;
+  var cp = unit.codePointAt(0);
+  if (cp >= 127744 && cp <= 129791) return true;
+  if (cp >= 9728 && cp <= 10175) return true;
+  if (cp >= 127462 && cp <= 127487) return true;
+  return false;
+}
+function harnessCountPictographic(text) {
+  var s = harnessNormalizeUnicode(text);
+  if (!s) return 0;
+  var re = harnessPictographicRe();
+  var n = 0;
+  try {
+    if (re && typeof Intl !== "undefined" && Intl.Segmenter) {
+      var seg = new Intl.Segmenter(void 0, { granularity: "grapheme" });
+      for (var part of seg.segment(s)) {
+        if (re.test(part.segment)) n += 1;
+      }
+      return n;
+    }
+  } catch (e) {}
+  var units = harnessSplitGraphemeUnits(s);
+  for (var i = 0; i < units.length; i++) {
+    if (harnessIsEmojiGrapheme(units[i])) n += 1;
+  }
+  return n;
+}
+function harnessEmojiDensity(text) {
+  var units = harnessSplitGraphemeUnits(text);
+  if (!units.length) return 0;
+  return harnessCountPictographic(text) / units.length;
+}
+function harnessMarkdownBlocksPlainEmoji(text) {
+  var t = String(text);
+  if (t.indexOf("```") >= 0) return true;
+  if (/^#{1,6}\s/m.test(t)) return true;
+  if (/\[[^\]]+\]\([^)]+\)/.test(t)) return true;
+  if (/^\s*>\s/m.test(t)) return true;
+  if (/^\s*\|.+\|/m.test(t)) return true;
+  if (/\*\*.+?\*\*/.test(t) || /__.+?__/.test(t)) return true;
+  if (/`[^`]+`/.test(t)) return true;
+  if (/^---+$/m.test(t)) return true;
+  return false;
+}
+function harnessIsEmojiListBody(text) {
+  var lines = String(text).split(/\n/);
+  var listLines = 0;
+  var emojiListLines = 0;
+  for (var i = 0; i < lines.length; i++) {
+    var line = String(lines[i]).replace(/^\s+|\s+$/g, "");
+    if (!line) continue;
+    if (/^\d+\.\s+/.test(line)) {
+      listLines++;
+      var numberedRest = line.replace(/^\d+\.\s+/, "");
+      if (harnessCountPictographic(numberedRest) >= 1 || harnessEmojiDensity(line) >= 0.08) {
+        emojiListLines++;
+      }
+    } else if (/^[-*+]\s+/.test(line)) {
+      listLines++;
+      if (harnessCountPictographic(line) >= 1 || harnessEmojiDensity(line) >= 0.15) emojiListLines++;
+    }
+  }
+  return listLines >= 3 && emojiListLines >= listLines * 0.75;
+}
+function harnessShouldUsePlainBubble(text) {
+  var t = harnessNormalizeUnicode(text);
+  if (!String(t).trim()) return false;
+  if (harnessMarkdownBlocksPlainEmoji(t)) return false;
+  if (harnessEmojiDensity(t) >= 0.35) return true;
+  if (harnessIsEmojiListBody(t)) return true;
+  return false;
+}
+function harnessEscapeTextWithEmojiSpans(text) {
+  var units = harnessSplitGraphemeUnits(text);
+  var out = [];
+  var inSpan = false;
+  for (var i = 0; i < units.length; i++) {
+    var u = units[i];
+    if (u === "\n") {
+      if (inSpan) {
+        out.push("</span>");
+        inSpan = false;
+      }
+      out.push("<br>");
+      continue;
+    }
+    var emojiish = harnessIsEmojiGrapheme(u) || u === "\uFE0F";
+    var esc = escapeHtml(u);
+    if (emojiish) {
+      if (!inSpan) {
+        out.push('<span class="kb-emoji-glyph">');
+        inSpan = true;
+      }
+      out.push(esc);
+    } else {
+      if (inSpan) {
+        out.push("</span>");
+        inSpan = false;
+      }
+      out.push(esc);
+    }
+  }
+  if (inSpan) out.push("</span>");
+  return out.join("");
+}
+function harnessInsertBreakHintsForEmoji(text) {
+  var units = harnessSplitGraphemeUnits(text);
+  var out = [];
+  for (var i = 0; i < units.length; i++) {
+    if (i > 0 && harnessIsEmojiGrapheme(units[i]) && harnessIsEmojiGrapheme(units[i - 1])) {
+      out.push("\u200B");
+    }
+    out.push(units[i]);
+  }
+  return out.join("");
+}
+function harnessFormatPlainBubbleHtml(text, breakEmojiRuns) {
+  var norm = harnessNormalizeUnicode(text);
+  var display = breakEmojiRuns ? harnessInsertBreakHintsForEmoji(norm) : norm;
+  return '<p class="kb-chat-plain kb-chat-plain--emoji">' + harnessEscapeTextWithEmojiSpans(display) + "</p>";
+}
+function harnessSyncEmojiBubbleBodyClass(bodyEl, content) {
+  if (!bodyEl || !bodyEl.classList) return;
+  var plain = false;
+  try {
+    plain = harnessShouldUsePlainBubble(harnessNormalizeUnicode(content || ""));
+  } catch (e) {}
+  bodyEl.classList.toggle("kb-msg-body--emoji", plain);
+}
+function harnessTruncateByCodePoints(text, maxLen) {
+  var s = harnessNormalizeUnicode(text);
+  var max = Math.max(0, Number(maxLen) || 0);
+  if (!max) return s;
+  var units = harnessSplitGraphemeUnits(s);
+  if (units.length <= max) return s;
+  return units.slice(0, max - 1).join("") + "\u2026";
+}
 /**
  * marked v15.0.12 - a markdown parser
  * Copyright (c) 2011-2025, Christopher Jeffrey. (MIT Licensed)
@@ -15168,6 +15445,11 @@ const HARNESS_OPENAI_TOOLS = [
     params: { type: "object", description: "\u041F\u043E\u0434\u0441\u0442\u0430\u0432\u043B\u044F\u044E\u0442\u0441\u044F \u0432 \u0437\u0430\u043F\u0440\u043E\u0441. \u0418\u043C\u044F \u0431\u0435\u0437 &. \u0421\u0442\u0440\u043E\u043A\u0430, \u0447\u0438\u0441\u043B\u043E, \u0431\u0443\u043B\u0435\u0432\u043E, \u0434\u0430\u0442\u0430 2026-10-20 \u0438\u043B\u0438 2026-10-20T12:00:00, \u0441\u0441\u044B\u043B\u043A\u0430 {type, uuid}, \u043C\u0430\u0441\u0441\u0438\u0432 \u0442\u0430\u043A\u0438\u0445 \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0439" },
     limit: num("\u041B\u0438\u043C\u0438\u0442 \u0441\u0442\u0440\u043E\u043A")
   }, ["query"]),
+  fn("list_metadata", "Перечислить объекты метаданных текущей конфигурации (документы, справочники, регистры). Только сеанс 1С.", {
+    query: str("Подстрока в имени или синониме, необязательно"),
+    kinds: { type: "array", items: { type: "string" }, description: "Виды: Документ, Справочник, РегистрНакопления, РегистрСведений" },
+    limit: num("Максимум объектов в ответе, по умолчанию 200")
+  }),
   fn("inspect_metadata", "\u0421\u0442\u0440\u0443\u043A\u0442\u0443\u0440\u0430 \u043E\u0431\u044A\u0435\u043A\u0442\u0430 \u043C\u0435\u0442\u0430\u0434\u0430\u043D\u043D\u044B\u0445. \u0422\u043E\u043B\u044C\u043A\u043E \u0441\u0435\u0430\u043D\u0441 1\u0421.", {
     name: str("\u0418\u043C\u044F \u043E\u0431\u044A\u0435\u043A\u0442\u0430 \u043C\u0435\u0442\u0430\u0434\u0430\u043D\u043D\u044B\u0445")
   }, ["name"]),
@@ -15215,6 +15497,7 @@ const HARNESS_OPENAI_TOOLS = [
 ];
 const PLATFORM_TOOLS = /* @__PURE__ */ new Set([
   "run_query",
+  "list_metadata",
   "inspect_metadata",
   "read_object",
   "make_navlink",
@@ -16690,6 +16973,7 @@ async function ensureConfigMap(options = {}) {
 }
 const MAP_BUILDER_TOOL_NAMES = /* @__PURE__ */ new Set([
   "session_now",
+  "list_metadata",
   "inspect_metadata",
   "run_query",
   "fs_read",
@@ -16698,40 +16982,96 @@ const MAP_BUILDER_TOOL_NAMES = /* @__PURE__ */ new Set([
 ]);
 const MAP_BUILDER_TOOLS = HARNESS_OPENAI_TOOLS.filter((t) => MAP_BUILDER_TOOL_NAMES.has(t.function.name));
 const MAP_BUILDER_MAX_STEPS = 24;
-const UNF_TOPIC_LABELS = {
-  money: "\u0414\u0435\u043D\u044C\u0433\u0438",
-  inventory: "\u0421\u043A\u043B\u0430\u0434",
-  receivables: "\u0414\u0435\u0431\u0438\u0442\u043E\u0440\u0441\u043A\u0430\u044F \u0437\u0430\u0434\u043E\u043B\u0436\u0435\u043D\u043D\u043E\u0441\u0442\u044C",
-  payables: "\u041A\u0440\u0435\u0434\u0438\u0442\u043E\u0440\u0441\u043A\u0430\u044F \u0437\u0430\u0434\u043E\u043B\u0436\u0435\u043D\u043D\u043E\u0441\u0442\u044C",
-  sales: "\u041F\u0440\u043E\u0434\u0430\u0436\u0438",
-  prices: "\u0426\u0435\u043D\u044B"
+const MAP_LIST_LIMIT = 400;
+const MAP_PROBE_LIMIT = 48;
+const MAP_KIND_LABELS = {
+  "\u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442": "documents",
+  "\u0421\u043F\u0440\u0430\u0432\u043E\u0447\u043D\u0438\u043A": "catalogs",
+  "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F": "accumulation",
+  "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0421\u0432\u0435\u0434\u0435\u043D\u0438\u0439": "information"
 };
-const UNF_REGISTER_CANDIDATES = [
-  { name: "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u0414\u0435\u043D\u0435\u0436\u043D\u044B\u0435\u0421\u0440\u0435\u0434\u0441\u0442\u0432\u0430", topics: ["money"] },
-  { name: "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u0417\u0430\u043F\u0430\u0441\u044B", topics: ["inventory"] },
-  { name: "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u0420\u0430\u0441\u0447\u0435\u0442\u044B\u0421\u041F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u044F\u043C\u0438", topics: ["receivables"] },
-  { name: "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u0420\u0430\u0441\u0447\u0435\u0442\u044B\u0421\u041F\u043E\u0441\u0442\u0430\u0432\u0449\u0438\u043A\u0430\u043C\u0438", topics: ["payables"] },
-  { name: "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u041F\u0440\u043E\u0434\u0430\u0436\u0438", topics: ["sales"] },
-  { name: "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u0417\u0430\u043F\u0430\u0441\u044B\u041D\u0430\u0421\u043A\u043B\u0430\u0434\u0430\u0445", topics: ["inventory"] },
-  { name: "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0421\u0432\u0435\u0434\u0435\u043D\u0438\u0439.\u0426\u0435\u043D\u044B\u041D\u043E\u043C\u0435\u043D\u043A\u043B\u0430\u0442\u0443\u0440\u044B", topics: ["prices"] }
-];
-function isUnfLikeConfiguration(configurationName) {
-  return /Небольшой|УправлениеНебольшой|УНФ/i.test(String(configurationName || ""));
-}
+const MAP_KIND_TOPIC_LABELS = {
+  documents: "\u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u044B",
+  catalogs: "\u0421\u043F\u0440\u0430\u0432\u043E\u0447\u043D\u0438\u043A\u0438",
+  accumulation: "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u044B \u043D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F",
+  information: "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u044B \u0441\u0432\u0435\u0434\u0435\u043D\u0438\u0439"
+};
 function invokeMapTool(tool, args, signal) {
   if (signal && signal.aborted) return Promise.reject(createAbortError());
   return raceAbort(invoke1cTool(tool, args), signal);
 }
-async function currentBaseHasMetadata(fullName, signal) {
-  const meta = await invokeMapTool("inspect_metadata", { name: fullName }, signal);
-  return !!(meta && meta.ok);
+function metadataKindFromFullName(fullName) {
+  const p = String(fullName || "").indexOf(".");
+  return p >= 0 ? fullName.slice(0, p) : "";
 }
-async function shouldBuildVerifiedMapFromCurrentBase(signal) {
-  const names = UNF_REGISTER_CANDIDATES.map((c) => c.name);
-  for (const name of names) {
-    if (await currentBaseHasMetadata(name, signal)) return true;
+function fieldNamesFromInspect(inspect) {
+  const names = [];
+  const push = (list) => {
+    for (const item of list || []) {
+      const n = typeof item === "string" ? item : item && item.name;
+      if (n) names.push(n);
+    }
+  };
+  push(inspect == null ? void 0 : inspect.dimensions);
+  push(inspect == null ? void 0 : inspect.resources);
+  push(inspect == null ? void 0 : inspect.attributes);
+  push(inspect == null ? void 0 : inspect.standardAttributes);
+  return [...new Set(names)];
+}
+function pickProbeFieldForMap(inspect, kind) {
+  const names = fieldNamesFromInspect(inspect);
+  if (kind === "\u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442" || kind === "\u0421\u043F\u0440\u0430\u0432\u043E\u0447\u043D\u0438\u043A") {
+    if (names.includes("\u0421\u0441\u044B\u043B\u043A\u0430")) return "\u0421\u0441\u044B\u043B\u043A\u0430";
+    const prefer = ["\u041A\u043E\u0434", "\u041D\u0430\u0438\u043C\u0435\u043D\u043E\u0432\u0430\u043D\u0438\u0435", "\u041D\u043E\u043C\u0435\u0440", "\u0414\u0430\u0442\u0430"];
+    for (const p of prefer) if (names.includes(p)) return p;
+    return names[0] || "\u0421\u0441\u044B\u043B\u043A\u0430";
   }
-  return false;
+  return pickProbeField(names);
+}
+function metadataSynonymFromInspect(inspect) {
+  return String((inspect == null ? void 0 : inspect.synonym) || "").trim();
+}
+function extractRefLinksFromInspect(fullName, inspect) {
+  const links = [];
+  const collect = (fields) => {
+    for (const f of fields || []) {
+      const type = String((f == null ? void 0 : f.type) || "");
+      const m = type.match(/(Справочник|Документ|РегистрНакопления|РегистрСведений)\.([^\s,;)]+)/);
+      if (m) links.push({ from: fullName, field: f.name, to: `${m[1]}.${m[2]}` });
+    }
+  };
+  collect(inspect == null ? void 0 : inspect.attributes);
+  for (const ts of (inspect == null ? void 0 : inspect.tabularSections) || []) collect(ts.attributes);
+  return links;
+}
+function scoreMapCandidate(entry) {
+  const kind = String(entry.kind || "");
+  let score = 0;
+  if (kind === "\u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442") score += 40;
+  else if (kind === "\u0421\u043F\u0440\u0430\u0432\u043E\u0447\u043D\u0438\u043A") score += 30;
+  else if (kind === "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F") score += 25;
+  else if (kind === "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0421\u0432\u0435\u0434\u0435\u043D\u0438\u0439") score += 20;
+  return score;
+}
+function compareMapProbeCandidates(a, b) {
+  const ds = scoreMapCandidate(b) - scoreMapCandidate(a);
+  if (ds !== 0) return ds;
+  return String(a.fullName || "").localeCompare(String(b.fullName || ""), "ru");
+}
+async function collectMapProbeCandidates(signal) {
+  const ranked = [];
+  const seen = /* @__PURE__ */ new Set();
+  const pushEntry = (entry) => {
+    if (!entry || !entry.fullName || seen.has(entry.fullName)) return;
+    seen.add(entry.fullName);
+    ranked.push(entry);
+  };
+  const listed = await invokeMapTool("list_metadata", { limit: MAP_LIST_LIMIT }, signal);
+  if (listed.ok && listed.result && listed.result.objects) {
+    for (const obj of listed.result.objects) pushEntry(obj);
+  }
+  ranked.sort((a, b) => compareMapProbeCandidates(a, b));
+  return ranked.slice(0, MAP_PROBE_LIMIT).map((e) => e.fullName);
 }
 function resourceNamesFromInspect(result) {
   return ((result == null ? void 0 : result.resources) || []).map((r) => typeof r === "string" ? r : r == null ? void 0 : r.name).filter(Boolean);
@@ -16764,55 +17104,98 @@ async function probeRegisterForMap(fullName, signal) {
   }
   return { fullName, used: false, query: candidates[0], inspect: meta.result };
 }
-function formatVerifiedUnfMapMarkdown(sessionResult, probes) {
+async function probeMetadataObjectForMap(fullName, signal) {
+  const kind = metadataKindFromFullName(fullName);
+  const meta = await invokeMapTool("inspect_metadata", { name: fullName }, signal);
+  if (!meta.ok) return null;
+  const inspect = meta.result;
+  const synonym = metadataSynonymFromInspect(inspect);
+  const refs = extractRefLinksFromInspect(fullName, inspect);
+  const topics = [MAP_KIND_LABELS[kind] || kind];
+  if (kind === "\u0421\u043F\u0440\u0430\u0432\u043E\u0447\u043D\u0438\u043A" || kind === "\u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442") {
+    const field = pickProbeFieldForMap(inspect, kind);
+    const query = `\u0412\u042B\u0411\u0420\u0410\u0422\u042C \u041F\u0415\u0420\u0412\u042B\u0415 1 ${field} \u0418\u0417 ${fullName}`;
+    const rq = await invokeMapTool("run_query", { query, limit: 1 }, signal);
+    if (!rq.ok) return null;
+    return { fullName, kind, used: true, query, inspect, refs, topics, synonym };
+  }
+  if (kind === "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F") {
+    const reg = await probeRegisterForMap(fullName, signal);
+    if (!reg || !reg.used) return null;
+    return { ...reg, kind, refs, topics, synonym };
+  }
+  if (kind === "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0421\u0432\u0435\u0434\u0435\u043D\u0438\u0439") {
+    const field = pickProbeField(resourceNamesFromInspect(inspect));
+    const candidates = field ? [
+      `\u0412\u042B\u0411\u0420\u0410\u0422\u042C \u041F\u0415\u0420\u0412\u042B\u0415 1 ${field} \u0418\u0417 ${fullName}.\u0421\u0440\u0435\u0437\u041F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0445`,
+      `\u0412\u042B\u0411\u0420\u0410\u0422\u042C \u041F\u0415\u0420\u0412\u042B\u0415 1 ${field} \u0418\u0417 ${fullName}`
+    ] : [];
+    for (const query of candidates) {
+      const rq = await invokeMapTool("run_query", { query, limit: 1 }, signal);
+      if (rq.ok) return { fullName, kind, used: true, query, inspect, refs, topics, synonym };
+    }
+    return null;
+  }
+  return null;
+}
+function formatDiscoveredMapMarkdown(sessionResult, probes, listMeta, probedCount) {
   const cfgName = String((sessionResult == null ? void 0 : sessionResult.configurationName) || "Unknown").trim();
   const cfgSyn = String((sessionResult == null ? void 0 : sessionResult.configurationSynonym) || "").trim();
   const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  const included = probes.filter((p) => p && p.used);
+  const probedTotal = probedCount != null ? probedCount : probes.length;
   const topicToObjects = /* @__PURE__ */ new Map();
-  for (const p of probes) {
-    if (!p) continue;
-    const cand = UNF_REGISTER_CANDIDATES.find((c) => c.name === p.fullName);
-    const topics = (cand == null ? void 0 : cand.topics) || ["inventory"];
-    for (const t of topics) {
+  const allRefs = [];
+  for (const p of included) {
+    for (const t of p.topics || []) {
       if (!topicToObjects.has(t)) topicToObjects.set(t, []);
       if (!topicToObjects.get(t).includes(p.fullName)) topicToObjects.get(t).push(p.fullName);
     }
+    for (const r of p.refs || []) allRefs.push(r);
   }
-  let body = "# \u041A\u0430\u0440\u0442\u0430 \u0434\u0430\u043D\u043D\u044B\u0445 \u043A\u043E\u043D\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u0438\n\n\u0421\u0431\u043E\u0440\u043A\u0430 \u0441 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u043E\u0439 `inspect_metadata` + `run_query` (\u0423\u041D\u0424).\n\n## Topics\n\n";
-  for (const [topicId, label] of Object.entries(UNF_TOPIC_LABELS)) {
+  let body = `# \u041A\u0430\u0440\u0442\u0430 \u0434\u0430\u043D\u043D\u044B\u0445 \u043A\u043E\u043D\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u0438\n\n\u0410\u043B\u0433\u043E\u0440\u0438\u0442\u043C\u0438\u0447\u0435\u0441\u043A\u0430\u044F \u0441\u0431\u043E\u0440\u043A\u0430: \`list_metadata\` \u2192 \`inspect_metadata\` \u2192 \`run_query\` \u041F\u0415\u0420\u0412\u042B\u0415 1 (\u0442\u043E\u043B\u044C\u043A\u043E \u043E\u0431\u044A\u0435\u043A\u0442\u044B \u0441 \u0434\u0430\u043D\u043D\u044B\u043C\u0438).\n`;
+  if (listMeta) body += `\n\u0412 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0435 \u043C\u0435\u0442\u0430\u0434\u0430\u043D\u043D\u044B\u0445: ${listMeta.listed || 0}, \u043F\u0440\u043E\u0432\u0435\u0440\u0435\u043D\u043E: ${probedTotal}, \u0441 \u0434\u0430\u043D\u043D\u044B\u043C\u0438: ${included.length}.\n`;
+  body += "\n## Topics\n\n";
+  for (const [topicId, label] of Object.entries(MAP_KIND_TOPIC_LABELS)) {
     const objs = topicToObjects.get(topicId);
-    if (!(objs == null ? void 0 : objs.length)) {
-      body += `### ${topicId} \u2014 ${label}
-- note: \u0440\u0435\u0433\u0438\u0441\u0442\u0440 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D \u0438\u043B\u0438 \u043D\u0435 \u043F\u0440\u043E\u0432\u0435\u0440\u0435\u043D
-
-`;
-      continue;
-    }
-    body += `### ${topicId} \u2014 ${label}
-- objects: ${objs.join(", ")}
-
-`;
+    if (!(objs == null ? void 0 : objs.length)) continue;
+    body += `### ${topicId} \u2014 ${label}\n- objects: ${objs.join(", ")}\n\n`;
   }
   body += "## Objects\n\n";
-  for (const p of probes) {
-    if (!p) continue;
-    const cand = UNF_REGISTER_CANDIDATES.find((c) => c.name === p.fullName);
-    body += `### ${p.fullName}
-- used: ${p.used ? "yes" : "no"}
-- topics: ${((cand == null ? void 0 : cand.topics) || []).join(", ")}
-`;
-    if (p.query) body += `- query: \`${p.query}\`
-`;
+  for (const p of included) {
+    body += `### ${p.fullName}\n- used: yes\n- synonym: ${p.synonym || "\u2014"}\n- topics: ${(p.topics || []).join(", ")}\n`;
+    if (p.query) body += `- query: \`${p.query}\`\n`;
+    if ((p.refs || []).length) {
+      body += "- refs: " + p.refs.map((r) => `${r.field} \u2192 ${r.to}`).join("; ") + "\n";
+    }
     body += "\n";
   }
-  body += `## Flows
-
-| From | To | On | Effect |
-|------|-----|-----|--------|
-| \u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442.\u0420\u0435\u0430\u043B\u0438\u0437\u0430\u0446\u0438\u044F\u0422\u043E\u0432\u0430\u0440\u043E\u0432\u0423\u0441\u043B\u0443\u0433 | \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u041F\u0440\u043E\u0434\u0430\u0436\u0438 | \u041F\u0440\u043E\u0432\u0435\u0434\u0435\u043D\u0438\u0435 | \u041E\u0431\u043E\u0440\u043E\u0442\u044B \u043F\u0440\u043E\u0434\u0430\u0436 |
-| \u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442.\u041F\u043E\u0441\u0442\u0443\u043F\u043B\u0435\u043D\u0438\u0435\u0422\u043E\u0432\u0430\u0440\u043E\u0432\u0423\u0441\u043B\u0443\u0433 | \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u0417\u0430\u043F\u0430\u0441\u044B | \u041F\u0440\u043E\u0432\u0435\u0434\u0435\u043D\u0438\u0435 | \u041E\u043F\u0440\u0438\u0445\u043E\u0434\u043E\u0432\u0430\u043D\u0438\u0435 |
-| \u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442.\u041F\u043E\u0441\u0442\u0443\u043F\u043B\u0435\u043D\u0438\u0435\u041D\u0430\u0421\u0447\u0435\u0442 | \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u0414\u0435\u043D\u0435\u0436\u043D\u044B\u0435\u0421\u0440\u0435\u0434\u0441\u0442\u0432\u0430 | \u041F\u0440\u043E\u0432\u0435\u0434\u0435\u043D\u0438\u0435 | \u041F\u0440\u0438\u0445\u043E\u0434 \u0414\u0421 |
-`;
+  body += "## Links\n\n";
+  const linkRows = /* @__PURE__ */ new Set();
+  for (const r of allRefs) linkRows.add(`${r.from} | ${r.field} | ${r.to}`);
+  if (linkRows.size) {
+    body += "| From | Field | To |\n|------|-------|----|\n";
+    for (const row of linkRows) {
+      const parts = row.split(" | ");
+      body += `| ${parts[0]} | ${parts[1]} | ${parts[2]} |\n`;
+    }
+  } else body += "_\u0421\u0441\u044B\u043B\u043A\u0438 \u043F\u043E \u0440\u0435\u043A\u0432\u0438\u0437\u0438\u0442\u0430\u043C \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u044B._\n";
+  body += "\n## Flows\n\n| From | To | On | Effect |\n|------|-----|-----|--------|\n";
+  const flowRows = /* @__PURE__ */ new Set();
+  for (const p of included) {
+    if (!p || p.kind !== "\u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442") continue;
+    for (const r of p.refs || []) {
+      if (/Регистр/.test(r.to)) flowRows.add(`${p.fullName} | ${r.to} | \u041F\u0440\u043E\u0432\u0435\u0434\u0435\u043D\u0438\u0435 | ${r.field}`);
+    }
+  }
+  if (flowRows.size) {
+    for (const row of flowRows) {
+      const parts = row.split(" | ");
+      body += `| ${parts[0]} | ${parts[1]} | ${parts[2]} | ${parts[3]} |\n`;
+    }
+  } else {
+    body += "| \u2014 | \u2014 | \u2014 | \u0443\u0442\u043E\u0447\u043D\u0438\u0442\u044C \u043F\u043E \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u0430\u043C \u0441 \u0434\u0430\u043D\u043D\u044B\u043C\u0438 |\n";
+  }
   return `---
 version: 1
 configurationName: ${cfgName}
@@ -16822,17 +17205,55 @@ updatedAt: ${today}
 
 ${body}`;
 }
-async function buildUnfVerifiedMap(sessionResult, signal) {
+async function buildDiscoveredVerifiedMap(sessionResult, signal, opts = {}) {
+  const onProgress = opts.onProgress;
+  if (onProgress) onProgress({ phase: "start", name: "list_metadata" });
+  const listed = await invokeMapTool("list_metadata", { limit: MAP_LIST_LIMIT }, signal);
+  const candidates = await collectMapProbeCandidates(signal);
   const probes = [];
-  for (const cand of UNF_REGISTER_CANDIDATES) {
-    probes.push(await probeRegisterForMap(cand.name, signal));
+  for (const fullName of candidates) {
+    if (onProgress) onProgress({ phase: "start", name: fullName });
+    probes.push(await probeMetadataObjectForMap(fullName, signal));
   }
   const verified = probes.filter((p) => p && p.used);
-  const content = formatVerifiedUnfMapMarkdown(sessionResult, probes.filter(Boolean));
+  const content = formatDiscoveredMapMarkdown(sessionResult, verified, listed.ok ? listed.result : null, candidates.length);
+  if (onProgress) onProgress({ phase: "start", name: "fs_write" });
   const out = await invokeMapTool("fs_write", { path: CONFIG_MAP_PATH, content }, signal);
-  return { out, verifiedCount: verified.length, probes };
+  return { out, verifiedCount: verified.length, probes: verified, listMeta: listed.ok ? listed.result : null };
+}
+async function runConfigMapAlgorithmicBuild(opts = {}) {
+  const signal = opts.signal;
+  if (opts.force !== false) invalidateConfigMapCache();
+  try {
+    const session = await invokeMapTool("session_now", {}, signal);
+    if (!session.ok) {
+      return { ok: false, error: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C session_now." };
+    }
+    const built = await buildDiscoveredVerifiedMap(session.result, signal, { onProgress: opts.onToolEvent });
+    if (!built.out.ok) {
+      return { ok: false, error: built.out.error || "fs_write" };
+    }
+    invalidateConfigMapCache();
+    const check = await raceAbort(ensureConfigMap({ force: true }), signal);
+    const n = built.verifiedCount || 0;
+    const summary = n > 0 ? `\u041A\u0430\u0440\u0442\u0430 data/map.md: ${n} \u043E\u0431\u044A\u0435\u043A\u0442\u043E\u0432 \u0441 \u0434\u0430\u043D\u043D\u044B\u043C\u0438.` : "\u041A\u0430\u0440\u0442\u0430 data/map.md \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0430; \u043E\u0431\u044A\u0435\u043A\u0442\u043E\u0432 \u0441 \u0434\u0430\u043D\u043D\u044B\u043C\u0438 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u043E.";
+    return {
+      ok: check.status === "ok",
+      result: { summary, mapMessage: check.message, verifiedCount: n },
+      error: check.status === "ok" ? void 0 : check.message
+    };
+  } catch (e) {
+    if (signal && signal.aborted) throw createAbortError();
+    return { ok: false, error: (e && e.message) || String(e) };
+  }
+}
+async function shouldBuildVerifiedMapFromCurrentBase(signal) {
+  const listed = await invokeMapTool("list_metadata", { limit: 1 }, signal);
+  return !!(listed && listed.ok);
 }
 async function writeFallbackConfigMap(sessionResult, signal) {
+  const built = await buildDiscoveredVerifiedMap(sessionResult, signal);
+  if ((built.verifiedCount || 0) > 0) return built.out;
   const name = String((sessionResult == null ? void 0 : sessionResult.configurationName) || "Unknown").trim();
   const syn = String((sessionResult == null ? void 0 : sessionResult.configurationSynonym) || "").trim();
   const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
@@ -16845,44 +17266,35 @@ updatedAt: ${today}
 
 # \u041A\u0430\u0440\u0442\u0430 \u0434\u0430\u043D\u043D\u044B\u0445
 
-\u0427\u0435\u0440\u043D\u043E\u0432\u0438\u043A \u043F\u043E\u0441\u043B\u0435 \u043D\u0435\u043F\u043E\u043B\u043D\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0447\u0435\u0441\u043A\u043E\u0439 \u0441\u0431\u043E\u0440\u043A\u0438. \u0423\u0442\u043E\u0447\u043D\u044F\u0439\u0442\u0435 \u043E\u0431\u044A\u0435\u043A\u0442\u044B \u0447\u0435\u0440\u0435\u0437 \`inspect_metadata\` \u0438 \`explore_data\`.
+\u0410\u0432\u0442\u043E\u0441\u0431\u043E\u0440\u043A\u0430 \u043D\u0435 \u043D\u0430\u0448\u043B\u0430 \u043E\u0431\u044A\u0435\u043A\u0442\u043E\u0432 \u0441 \u0434\u0430\u043D\u043D\u044B\u043C\u0438. \u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u0441\u043B\u0435 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438 \u0434\u0430\u043D\u043D\u044B\u0445 \u0432 \u0438\u043D\u0444\u043E\u0440\u043C\u0430\u0446\u0438\u043E\u043D\u043D\u0443\u044E \u0431\u0430\u0437\u0443 \u0438\u043B\u0438 \u043F\u0435\u0440\u0435\u0441\u043E\u0431\u0435\u0440\u0438\u0442\u0435 \u043A\u0430\u0440\u0442\u0443 (\`list_metadata\` \u0431\u0435\u0437 \u0444\u0438\u043B\u044C\u0442\u0440\u0430 \`query\`).
 
 ## Topics
 
-### money \u2014 \u0414\u0435\u043D\u044C\u0433\u0438
-- note: \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u0414\u0435\u043D\u0435\u0436\u043D\u044B\u0435\u0421\u0440\u0435\u0434\u0441\u0442\u0432\u0430 (\u043F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C inspect_metadata)
-
-### inventory \u2014 \u0417\u0430\u043F\u0430\u0441\u044B
-- note: \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u0417\u0430\u043F\u0430\u0441\u044B
-
-### receivables \u2014 \u0414\u043E\u043B\u0433\u0438 \u043F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u0435\u0439
-- note: \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u0420\u0430\u0441\u0447\u0435\u0442\u044B\u0421\u041F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u044F\u043C\u0438
+### discovery \u2014 \u041E\u0431\u043D\u0430\u0440\u0443\u0436\u0435\u043D\u0438\u0435
+- note: \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u0441\u0431\u043E\u0440\u043A\u0443 \u043A\u0430\u0440\u0442\u044B
 
 ## Objects
-
-### \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u0417\u0430\u043F\u0430\u0441\u044B
-- used: no
-- topics: inventory
-- query: \`\u0412\u042B\u0411\u0420\u0410\u0422\u042C \u041F\u0415\u0420\u0412\u042B\u0415 1 \u2026 \u0418\u0417 \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u0417\u0430\u043F\u0430\u0441\u044B.\u041E\u0441\u0442\u0430\u0442\u043A\u0438\` \u2014 \u043F\u043E\u043B\u044F \u0438\u0437 inspect
 
 ## Flows
 
 | From | To | On | Effect |
 |------|-----|-----|--------|
-| \u2014 | \u2014 | \u2014 | \u0447\u0435\u0440\u043D\u043E\u0432\u0438\u043A |
+| \u2014 | \u2014 | \u2014 | \u043D\u0435\u0442 \u0434\u0430\u043D\u043D\u044B\u0445 |
 `;
   return invokeMapTool("fs_write", { path: CONFIG_MAP_PATH, content }, signal);
 }
+
 const MAP_BUILDER_SYSTEM_APPEND = `
 
 ## \u0416\u0451\u0441\u0442\u043A\u0438\u0435 \u043F\u0440\u0430\u0432\u0438\u043B\u0430 \u0441\u0431\u043E\u0440\u043A\u0438
 
-1. \u0421\u043D\u0430\u0447\u0430\u043B\u0430 \`session_now\`, \u0437\u0430\u0442\u0435\u043C **\u0442\u043E\u043B\u044C\u043A\u043E** \`inspect_metadata\` \u043F\u043E \u043F\u043E\u043B\u043D\u044B\u043C \u0438\u043C\u0435\u043D\u0430\u043C (\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.*, \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0421\u0432\u0435\u0434\u0435\u043D\u0438\u0439.*, \u0421\u043F\u0440\u0430\u0432\u043E\u0447\u043D\u0438\u043A.*). **\u041D\u0435** \u0432\u044B\u0437\u044B\u0432\u0430\u0439 \`run_query\`, \u043F\u043E\u043A\u0430 \u043D\u0435 \u0437\u043D\u0430\u0435\u0448\u044C \u043F\u043E\u043B\u044F \u0438\u0437 inspect.
-2. \u0412 \`run_query\` **\u0437\u0430\u043F\u0440\u0435\u0449\u0435\u043D\u043E** \u043F\u043E\u043B\u0435 \`\u0418\u043C\u044F\` \u0443 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u043E\u0432 \u0438 \u0432\u0438\u0440\u0442\u0443\u0430\u043B\u044C\u043D\u044B\u0445 \u0442\u0430\u0431\u043B\u0438\u0446 \u2014 \u0442\u043E\u043B\u044C\u043A\u043E \u0440\u0435\u0430\u043B\u044C\u043D\u044B\u0435 \u0438\u0437\u043C\u0435\u0440\u0435\u043D\u0438\u044F/\u0440\u0435\u0441\u0443\u0440\u0441\u044B \u0438\u0437 inspect. \u042F\u0437\u044B\u043A \u0437\u0430\u043F\u0440\u043E\u0441\u043E\u0432 1\u0421: \u043A\u043B\u044E\u0447\u0435\u0432\u043E\u0435 \u0441\u043B\u043E\u0432\u043E **\`\u0418\u0417\`** (\u043A\u0438\u0440\u0438\u043B\u043B\u0438\u0446\u0430, \u0437\u0430\u0433\u043B\u0430\u0432\u043D\u044B\u0435), \u043D\u0435 \xAB\u0418\u0437\xBB. \u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430: \`\u0412\u042B\u0411\u0420\u0410\u0422\u042C \u041F\u0415\u0420\u0412\u042B\u0415 1 \u2026 \u0418\u0417 \u2026\`.
-3. \u0420\u0435\u0448\u0430\u0439 \u043F\u043E \u043C\u0435\u0442\u0430\u0434\u0430\u043D\u043D\u044B\u043C \u0442\u0435\u043A\u0443\u0449\u0435\u0439 \u0431\u0430\u0437\u044B: \u0432\u044B\u0437\u043E\u0432\u0438 \`inspect_metadata\` \u0434\u043B\u044F \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u041F\u0440\u043E\u0434\u0430\u0436\u0438 \u0438 \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0421\u0432\u0435\u0434\u0435\u043D\u0438\u0439.\u0426\u0435\u043D\u044B\u041D\u043E\u043C\u0435\u043D\u043A\u043B\u0430\u0442\u0443\u0440\u044B. \u0415\u0441\u043B\u0438 \u043E\u0431\u044A\u0435\u043A\u0442 \u0435\u0441\u0442\u044C \u0432 \u044D\u0442\u043E\u0439 \u0431\u0430\u0437\u0435, \u0432\u043A\u043B\u044E\u0447\u0438 \u0435\u0433\u043E \u0432 \u043A\u0430\u0440\u0442\u0443. \u041D\u0435 \u0441\u0447\u0438\u0442\u0430\u0439 \u044D\u0442\u0438 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u044B \u0447\u0443\u0436\u043E\u0439 \u0431\u0430\u0437\u043E\u0439.
+1. \u0421\u043D\u0430\u0447\u0430\u043B\u0430 \`session_now\`, \u0437\u0430\u0442\u0435\u043C \`list_metadata\` \u2014 \u043F\u043E\u043B\u043D\u044B\u0439 \u043E\u0431\u0445\u043E\u0434 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u043E\u0432, \u0441\u043F\u0440\u0430\u0432\u043E\u0447\u043D\u0438\u043A\u043E\u0432 \u0438 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u043E\u0432 \u0442\u0435\u043A\u0443\u0449\u0435\u0439 \u043A\u043E\u043D\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u0438 (\u0432\u043A\u043B\u044E\u0447\u0430\u044F \u0441\u0430\u043C\u043E\u043F\u0438\u0441\u043D\u044B\u0435). \u041F\u0430\u0440\u0430\u043C\u0435\u0442\u0440 \`query\` \u2014 \u043D\u0435\u043E\u0431\u044F\u0437\u0430\u0442\u0435\u043B\u044C\u043D\u043E\u0435 \u0441\u0443\u0436\u0435\u043D\u0438\u0435 \u0441\u043F\u0438\u0441\u043A\u0430, \u0435\u0441\u043B\u0438 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044C \u0438\u043B\u0438 \u0430\u0433\u0435\u043D\u0442 \u044F\u0432\u043D\u043E \u0437\u0430\u0434\u0430\u043B\u0438 \u043F\u043E\u0434\u0441\u0442\u0440\u043E\u043A\u0443. \u0417\u0430\u0442\u0435\u043C \`inspect_metadata\` \u0442\u043E\u043B\u044C\u043A\u043E \u043F\u043E \u043E\u0431\u044A\u0435\u043A\u0442\u0430\u043C \u0438\u0437 \u043E\u0442\u0432\u0435\u0442\u0430. **\u041D\u0435** \u0432\u044B\u0437\u044B\u0432\u0430\u0439 \`run_query\`, \u043F\u043E\u043A\u0430 \u043D\u0435 \u0437\u043D\u0430\u0435\u0448\u044C \u043F\u043E\u043B\u044F \u0438\u0437 inspect.
+2. \u0412 \`run_query\` **\u0437\u0430\u043F\u0440\u0435\u0449\u0435\u043D\u043E** \u043F\u043E\u043B\u0435 \`\u0418\u043C\u044F\` \u0443 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u043E\u0432 \u0438 \u0432\u0438\u0440\u0442\u0443\u0430\u043B\u044C\u043D\u044B\u0445 \u0442\u0430\u0431\u043B\u0438\u0446 \u2014 \u0442\u043E\u043B\u044C\u043A\u043E \u0440\u0435\u0430\u043B\u044C\u043D\u044B\u0435 \u0438\u0437\u043C\u0435\u0440\u0435\u043D\u0438\u044F/\u0440\u0435\u0441\u0443\u0440\u0441\u044B \u0438\u0437 inspect. \u042F\u0437\u044B\u043A \u0437\u0430\u043F\u0440\u043E\u0441\u043E\u0432 1\u0421: \u043A\u043B\u044E\u0447\u0435\u0432\u043E\u0435 \u0441\u043B\u043E\u0432\u043E **\`\u0418\u0417\`** (\u043A\u0438\u0440\u0438\u043B\u043B\u0438\u0446\u0430, \u0437\u0430\u0433\u043B\u0430\u0432\u043D\u044B\u0435), \u043D\u0435 \xAB\u0418\u0437\xBB. \u041F\u0440\u043e\u0432\u0435\u0440\u043a\u0430: \`\u0412\u042B\u0411\u0420\u0410\u0422\u042C \u041F\u0415\u0420\u0412\u042B\u0415 1 \u2026 \u0418\u0417 \u2026\`.
+3. \u041D\u0435 \u043F\u0440\u0438\u0434\u0443\u043c\u044b\u0432\u0430\u0439 \u0438\u043C\u0435\u043D\u0430 \u043E\u0431\u044A\u0435\u043A\u0442\u043E\u0432 \u0438\u0437 \u0447\u0443\u0436\u0438\u0445 \u043A\u043E\u043D\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u0439 \u2014 \u0442\u043E\u043B\u044C\u043A\u043E \u0442\u043E, \u0447\u0442\u043E \u0432\u0435\u0440\u043D\u0443\u043B \`list_metadata\` \u0438\u043B\u0438 \`inspect_metadata\` \u0432 \u044D\u0442\u043E\u043C \u0441\u0435\u0430\u043D\u0441\u0435.
 4. **\u041E\u0431\u044F\u0437\u0430\u0442\u0435\u043B\u044C\u043D\u043E** \u0437\u0430\u0432\u0435\u0440\u0448\u0438 \`fs_write\` path \`data/map.md\` (\u043F\u043E\u043B\u043D\u044B\u0439 Markdown). \u041D\u0435 \u0437\u0430\u043A\u0430\u043D\u0447\u0438\u0432\u0430\u0439 \u0442\u0435\u043A\u0441\u0442\u043E\u043C \u0431\u0435\u0437 \u0437\u0430\u043F\u0438\u0441\u0438 \u0444\u0430\u0439\u043B\u0430.
 5. \u0415\u0441\u043B\u0438 \u0448\u0430\u0433\u043E\u0432 \u043C\u0430\u043B\u043E \u2014 \u0437\u0430\u043F\u0438\u0448\u0438 \u043A\u0430\u0440\u0442\u0443 \u0441 \u0447\u0430\u0441\u0442\u044C\u044E \u043E\u0431\u044A\u0435\u043A\u0442\u043E\u0432 (\`used: no\` \u0434\u043B\u044F \u043D\u0435\u043F\u0440\u043E\u0432\u0435\u0440\u0435\u043D\u043D\u044B\u0445), \u043D\u043E **\u0444\u0430\u0439\u043B \u0434\u043E\u043B\u0436\u0435\u043D \u0431\u044B\u0442\u044C \u0437\u0430\u043F\u0438\u0441\u0430\u043D**.`;
 async function runMapBuilderSubagent(opts = {}) {
+  if (!opts.useLlm) return runConfigMapAlgorithmicBuild(opts);
   var _a;
   const signal = opts.signal;
   const checkMap = () => raceAbort(ensureConfigMap({ force: true }), signal);
@@ -16900,12 +17312,7 @@ configurationSynonym: ${cfgSyn}
 
 \u041E\u0431\u044F\u0437\u0430\u0442\u0435\u043B\u044C\u043D\u043E \u0441\u043E\u0445\u0440\u0430\u043D\u0438 \u0438\u0442\u043E\u0433 \u0447\u0435\u0440\u0435\u0437 fs_write path \`data/map.md\` (\u043F\u043E\u043B\u043D\u044B\u0439 Markdown \u0441 frontmatter).`;
   system += MAP_BUILDER_SYSTEM_APPEND;
-  if (/Небольшой|УправлениеНебольшой/i.test(cfgName)) {
-    system += `
-
-\u041F\u043E\u0434\u0441\u043A\u0430\u0437\u043A\u0430 \u0423\u041D\u0424: \u043D\u0430\u0447\u043D\u0438 inspect_metadata \u0441 \u0442\u0438\u043F\u043E\u0432\u044B\u0445 \u0438\u043C\u0451\u043D \u2014 \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u0417\u0430\u043F\u0430\u0441\u044B, \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u0414\u0435\u043D\u0435\u0436\u043D\u044B\u0435\u0421\u0440\u0435\u0434\u0441\u0442\u0432\u0430, \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u0420\u0430\u0441\u0447\u0435\u0442\u044B\u0421\u041F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u044F\u043C\u0438, \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u0420\u0430\u0441\u0447\u0435\u0442\u044B\u0421\u041F\u043E\u0441\u0442\u0430\u0432\u0449\u0438\u043A\u0430\u043C\u0438, \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u041F\u0440\u043E\u0434\u0430\u0436\u0438 (\u0435\u0441\u043B\u0438 \u0435\u0441\u0442\u044C).`;
-  }
-  const userTask = opts.task || "\u041F\u043E\u0441\u0442\u0440\u043E\u0439 data/map.md \u0434\u043B\u044F \u0442\u0435\u043A\u0443\u0449\u0435\u0439 \u043A\u043E\u043D\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u0438: frontmatter \u0438\u0437 session_now, ## Topics, ## Objects (used yes/no), ## Flows. \u0421\u043D\u0430\u0447\u0430\u043B\u0430 inspect_metadata, \u043F\u043E\u0442\u043E\u043C run_query \u041F\u0415\u0420\u0412\u042B\u0415 1, \u0432 \u043A\u043E\u043D\u0446\u0435 fs_write \u043F\u043E\u043B\u043D\u043E\u0433\u043E \u0444\u0430\u0439\u043B\u0430.";
+  const userTask = opts.task || "\u041F\u043E\u0441\u0442\u0440\u043E\u0439 data/map.md \u0434\u043B\u044F \u0442\u0435\u043A\u0443\u0449\u0435\u0439 \u043A\u043E\u043D\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u0438: frontmatter \u0438\u0437 session_now, ## Topics, ## Objects (used yes/no), ## Flows. \u0421\u043D\u0430\u0447\u0430\u043B\u0430 list_metadata (\u0431\u0435\u0437 query, \u0435\u0441\u043B\u0438 \u043D\u0435 \u043D\u0443\u0436\u043D\u043E \u0441\u0443\u0436\u0435\u043D\u0438\u0435), \u0437\u0430\u0442\u0435\u043C inspect_metadata, run_query \u041F\u0415\u0420\u0412\u042B\u0415 1, \u0432 \u043A\u043E\u043D\u0446\u0435 fs_write \u043F\u043E\u043B\u043D\u043E\u0433\u043E \u0444\u0430\u0439\u043B\u0430.";
   try {
     let turn = await runAgentTurn({
       messages: [{ role: "system", content: system }, { role: "user", content: userTask }],
@@ -16939,7 +17346,7 @@ configurationSynonym: ${cfgSyn}
     }
     if (check.status !== "ok") {
       if (await shouldBuildVerifiedMapFromCurrentBase(signal)) {
-        await buildUnfVerifiedMap(session.ok ? session.result : {}, signal);
+        await buildDiscoveredVerifiedMap(session.ok ? session.result : {}, signal);
       } else {
         await writeFallbackConfigMap(session.ok ? session.result : {}, signal);
       }
@@ -16948,7 +17355,7 @@ configurationSynonym: ${cfgSyn}
     } else if (await shouldBuildVerifiedMapFromCurrentBase(signal)) {
       const usedCount = countUsedObjectsInMapBody(((_a = check.map) == null ? void 0 : _a.body) || "");
       if (usedCount === 0) {
-        await buildUnfVerifiedMap(session.ok ? session.result : {}, signal);
+        await buildDiscoveredVerifiedMap(session.ok ? session.result : {}, signal);
         invalidateConfigMapCache();
         check = await checkMap();
       }
@@ -16968,7 +17375,7 @@ configurationSynonym: ${cfgSyn}
     if (signal && signal.aborted) throw createAbortError();
     try {
       if (await shouldBuildVerifiedMapFromCurrentBase(signal)) {
-        await buildUnfVerifiedMap(session.ok ? session.result : {}, signal);
+        await buildDiscoveredVerifiedMap(session.ok ? session.result : {}, signal);
       } else {
         await writeFallbackConfigMap(session.ok ? session.result : {}, signal);
       }
@@ -17051,6 +17458,8 @@ const HarnessAgentApi = {
   ensureSystemPrompt,
   ensureConfigMap,
   invalidateConfigMapCache,
+  runConfigMapAlgorithmicBuild,
+  buildDiscoveredVerifiedMap,
   runMapBuilderSubagent,
   CONFIG_MAP_PATH
 };
@@ -17094,6 +17503,9 @@ const elements = {
   headerMenuBtn: document.getElementById("headerMenuBtn"),
   headerMenuDropdown: document.getElementById("headerMenuDropdown"),
   headerSettingsBtn: document.getElementById("headerSettingsBtn"),
+  headerRebuildMapBtn: document.getElementById("headerRebuildMapBtn"),
+  rebuildConfigMapBtn: document.getElementById("rebuildConfigMapBtn"),
+  configMapRebuildRow: document.getElementById("configMapRebuildRow"),
   temperature: document.getElementById("temperature"),
   contextWindow: document.getElementById("contextWindow"),
   sessionsList: document.getElementById("sessionsList"),
@@ -18074,6 +18486,7 @@ function setupEventListeners() {
     const action = btn.dataset.harnessAction;
     if (action === "map-build-yes") handleMapBuildYes();
     if (action === "map-build-no") handleMapBuildNo();
+    if (action === "map-rebuild") void handleMapRebuild();
   });
   if (elements.paletteSelect) {
     elements.paletteSelect.addEventListener("change", () => {
@@ -18109,6 +18522,21 @@ function setupEventListeners() {
     });
   }
   setupHeaderMenu();
+  const wireMapRebuildBtn = (btn, closeMenu) => {
+    if (!btn) return;
+    const run = (event) => {
+      if (event) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      if (closeMenu) closeHeaderMenu();
+      void handleMapRebuild();
+    };
+    btn.addEventListener("mousedown", run);
+    btn.addEventListener("click", run);
+  };
+  wireMapRebuildBtn(elements.headerRebuildMapBtn, true);
+  wireMapRebuildBtn(elements.rebuildConfigMapBtn, false);
   if (elements.headerSettingsBtn) {
     const openSettings = (event) => {
       event.preventDefault();
@@ -18191,6 +18619,10 @@ function setupEventListeners() {
     else if (event.target.classList.contains("download-code-button")) handleDownloadCodeClick(event.target);
   });
   elements.settingsModal.addEventListener("shown.bs.modal", () => {
+    if (elements.configMapRebuildRow) {
+      const showMap = harnessAgentMode() && typeof isReal1CBridge === "function" && isReal1CBridge();
+      elements.configMapRebuildRow.style.display = showMap ? "" : "none";
+    }
     if (elements.paletteSelect) elements.paletteSelect.value = document.documentElement.getAttribute("data-palette") || "krabobot";
     if (elements.brightnessSelect) elements.brightnessSelect.value = document.documentElement.getAttribute("data-bs-theme") || "light";
     void loadAgentConnectionSettings();
@@ -18596,7 +19028,7 @@ _\u041F\u0435\u0440\u0435\u0434 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u043E
 
 <figure class="h-chart-wrap">${title}<canvas class="h-chart" data-harness-chart='${payload}'></canvas></figure>`;
     }
-    modelMessage.content = content;
+    modelMessage.content = harnessNormalizeUnicode(content);
     if (chatHistory === history) {
       showStatus("\u041E\u0442\u0432\u0435\u0442 \u043F\u043E\u043B\u0443\u0447\u0435\u043D.", "success");
       persistCurrentSessionSafe();
@@ -18638,7 +19070,7 @@ _\u041F\u0435\u0440\u0435\u0434 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u043E
 async function handleSendPrompt() {
   var _a;
   if (currentAbortController || onboardingActive) return;
-  let promptText = elements.chatInput.value.trim();
+  let promptText = harnessNormalizeUnicode(elements.chatInput.value.trim());
   if (!promptText && stagedFiles.length === 0) {
     showStatus("\u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u043D\u0435 \u043C\u043E\u0436\u0435\u0442 \u0431\u044B\u0442\u044C \u043F\u0443\u0441\u0442\u044B\u043C.", "warning");
     finishComposerTurn();
@@ -18673,7 +19105,7 @@ ${fileData.content}
     });
     fileInfoForPrompt += "\nUser Message:\n";
   }
-  const fullUserContent = fileInfoForPrompt + promptText;
+  const fullUserContent = harnessNormalizeUnicode(fileInfoForPrompt + promptText);
   const agentReady = (_a = window.HarnessAgent) == null ? void 0 : _a.runHarnessAgentTurn;
   if (agentReady || harnessBackendEnabled()) {
     const turn = agentReady ? handleSendPromptAgent(promptText, fullUserContent) : handleSendPrompt1C(promptText, fullUserContent);
@@ -18768,18 +19200,71 @@ async function offerMapBuildIfNeeded() {
     role: "model",
     content: `${reason}
 
-\u041F\u043E\u0441\u0442\u0440\u043E\u0438\u0442\u044C \u043A\u0430\u0440\u0442\u0443 \u0434\u0430\u043D\u043D\u044B\u0445 \u0434\u043B\u044F \u0442\u0435\u043A\u0443\u0449\u0435\u0439 \u0431\u0430\u0437\u044B? \u0421\u0443\u0431\u0430\u0433\u0435\u043D\u0442 \u043F\u0440\u043E\u0439\u0434\u0451\u0442 \u043F\u043E \u043C\u0435\u0442\u0430\u0434\u0430\u043D\u043D\u044B\u043C \u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442 Markdown \u0432 \`data/map.md\`.`,
+\u041F\u043E\u0441\u0442\u0440\u043E\u0438\u0442\u044C \u043A\u0430\u0440\u0442\u0443 \u0434\u0430\u043D\u043D\u044B\u0445 \u0434\u043B\u044F \u0442\u0435\u043A\u0443\u0449\u0435\u0439 \u0431\u0430\u0437\u044B? \u0421\u0431\u043E\u0440\u043A\u0430 \u0430\u043B\u0433\u043E\u0440\u0438\u0442\u043C\u0438\u0447\u0435\u0441\u043A\u0430\u044F (\`list_metadata\`, \u043F\u0440\u043E\u0431\u044B \u0437\u0430\u043F\u0440\u043E\u0441\u043E\u0432), \u0431\u0435\u0437 LLM \u2014 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442 \u0432 \`data/map.md\`.`,
     id: nextMessageId(),
     harnessInteractive: { type: "mapBuild", phase: "offer" }
   });
   persistCurrentSession();
   renderChatHistory();
 }
+function runAlgorithmicMapBuildUi(controller) {
+  return waitComposerTurn(window.HarnessAgent.runConfigMapAlgorithmicBuild({
+    signal: controller.signal,
+    force: true,
+    onToolEvent(ev) {
+      if (controller.signal.aborted || currentAbortController !== controller) return;
+      if (ev.phase === "start" && ev.name) showLoading(true, `\u041A\u0430\u0440\u0442\u0430: ${ev.name}\u2026`);
+    }
+  }), controller);
+}
+async function handleMapRebuild() {
+  var _a, _b;
+  if (mapBuildRunning || onboardingActive || currentAbortController) return;
+  if (!harnessAgentMode() || typeof isReal1CBridge !== "function" || !isReal1CBridge()) {
+    showStatus("\u041F\u0435\u0440\u0435\u0441\u0431\u043E\u0440\u043A\u0430 \u043A\u0430\u0440\u0442\u044B \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430 \u0442\u043E\u043B\u044C\u043A\u043E \u0432 \u0441\u0435\u0430\u043D\u0441\u0435 1\u0421.", "warning");
+    return;
+  }
+  if (!((_a = window.HarnessAgent) == null ? void 0 : _a.runConfigMapAlgorithmicBuild)) return;
+  const history = chatHistory;
+  mapBuildRunning = true;
+  const controller = beginComposerTurn();
+  let ok = false;
+  let reply = "";
+  try {
+    showLoading(true, "\u041F\u0435\u0440\u0435\u0441\u0431\u043E\u0440\u043A\u0430 \u043A\u0430\u0440\u0442\u044B\u2026");
+    const result = await runAlgorithmicMapBuildUi(controller);
+    ok = !!(result && result.ok);
+    reply = ok ? ((_b = result.result) == null ? void 0 : _b.summary) || "\u041A\u0430\u0440\u0442\u0430 data/map.md \u043F\u0435\u0440\u0435\u0441\u043E\u0431\u0440\u0430\u043D\u0430." : `\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0435\u0440\u0435\u0441\u043E\u0431\u0440\u0430\u0442\u044C \u043A\u0430\u0440\u0442\u0443: ${(result && result.error) || "\u043E\u0448\u0438\u0431\u043A\u0430"}`;
+  } catch (error) {
+    reply = `\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0435\u0440\u0435\u0441\u043E\u0431\u0440\u0430\u0442\u044C \u043A\u0430\u0440\u0442\u0443: ${(error && error.message) || "\u043E\u0448\u0438\u0431\u043A\u0430"}`;
+  } finally {
+    mapBuildRunning = false;
+    const stopped = controller.signal.aborted;
+    try {
+      if (!stopped) {
+        const offer = findMapBuildOfferMessage();
+        if (offer && ok) offer.harnessInteractive.phase = "done";
+        history.push({ role: "model", content: String(reply), id: nextMessageId() });
+      }
+      if (chatHistory === history) {
+        persistCurrentSessionSafe();
+        renderChatHistorySafe();
+        if (stopped) showStatus("\u041F\u0435\u0440\u0435\u0441\u0431\u043E\u0440\u043A\u0430 \u043A\u0430\u0440\u0442\u044B \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0430.", "info");
+        else showStatus(ok ? "\u041A\u0430\u0440\u0442\u0430 data/map.md \u043F\u0435\u0440\u0435\u0441\u043E\u0431\u0440\u0430\u043D\u0430." : "\u041E\u0448\u0438\u0431\u043A\u0430 \u043F\u0435\u0440\u0435\u0441\u0431\u043E\u0440\u043A\u0438 \u043A\u0430\u0440\u0442\u044B.", ok ? "success" : "danger");
+      }
+    } catch (e) {
+      if (window.console) console.error(e);
+    } finally {
+      finishComposerTurn(controller);
+    }
+  }
+}
+window.handleMapRebuild = handleMapRebuild;
 async function handleMapBuildYes() {
   var _a, _b, _c;
   if (mapBuildRunning || onboardingActive || currentAbortController) return;
   const offer = findMapBuildOfferMessage();
-  if (!offer || !((_a = window.HarnessAgent) == null ? void 0 : _a.runMapBuilderSubagent)) return;
+  if (!offer || !((_a = window.HarnessAgent) == null ? void 0 : _a.runConfigMapAlgorithmicBuild)) return;
   const history = chatHistory;
   mapBuildRunning = true;
   const controller = beginComposerTurn();
@@ -18789,13 +19274,7 @@ async function handleMapBuildYes() {
     offer.harnessInteractive.phase = "building";
     renderChatHistorySafe();
     showLoading(true, "\u0421\u0431\u043E\u0440\u043A\u0430 \u043A\u0430\u0440\u0442\u044B\u2026");
-    const result = await waitComposerTurn(window.HarnessAgent.runMapBuilderSubagent({
-      signal: controller.signal,
-      onToolEvent(ev) {
-        if (controller.signal.aborted || currentAbortController !== controller) return;
-        if (ev.phase === "start" && ev.name) showLoading(true, `\u041A\u0430\u0440\u0442\u0430: ${ev.name}\u2026`);
-      }
-    }), controller);
+    const result = await runAlgorithmicMapBuildUi(controller);
     ok = !!(result && result.ok);
     reply = ok ? ((_b = result.result) == null ? void 0 : _b.summary) || ((_c = result.result) == null ? void 0 : _c.mapMessage) || "\u041A\u0430\u0440\u0442\u0430 data/map.md \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0430." : `\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u0441\u0442\u0440\u043E\u0438\u0442\u044C \u043A\u0430\u0440\u0442\u0443: ${(result && result.error) || "\u043E\u0448\u0438\u0431\u043A\u0430"}`;
   } catch (error) {
@@ -18849,6 +19328,7 @@ function createMessageElement(message) {
   messageWrapper.innerHTML = `<div class="kb-msg-label">${label}</div><div class="${bodyClass}"></div>`;
   const bodyElement = messageWrapper.querySelector(".kb-msg-body");
   if (message.role === "model") {
+    harnessSyncEmojiBubbleBodyClass(bodyElement, message.content);
     bodyElement.innerHTML = formatModelBubbleHtml(message.content, false);
     if (((_a = message.harnessInteractive) == null ? void 0 : _a.type) === "mapBuild") {
       const actions = document.createElement("div");
@@ -18860,11 +19340,11 @@ function createMessageElement(message) {
       } else if (phase === "building") {
         actions.innerHTML = '<span class="text-muted">\u0421\u0431\u043E\u0440\u043A\u0430 \u043A\u0430\u0440\u0442\u044B\u2026</span>';
       } else if (phase === "declined") {
-        actions.innerHTML = '<span class="text-muted">\u041E\u0442\u043B\u043E\u0436\u0435\u043D\u043E</span>';
+        actions.innerHTML = '<span class="text-muted">\u041E\u0442\u043B\u043E\u0436\u0435\u043D\u043E</span> <button type="button" class="btn btn-outline-primary btn-sm ms-2" data-harness-action="map-rebuild">\u041f\u0435\u0440\u0435\u0441\u043e\u0431\u0440\u0430\u0442\u044c \u043a\u0430\u0440\u0442\u0443</button>';
       } else if (phase === "done") {
-        actions.innerHTML = '<span class="text-muted">\u041A\u0430\u0440\u0442\u0430 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0430</span>';
+        actions.innerHTML = '<span class="text-muted">\u041a\u0430\u0440\u0442\u0430 \u0441\u043e\u0445\u0440\u0430\u043d\u0435\u043d\u0430</span> <button type="button" class="btn btn-outline-secondary btn-sm ms-2" data-harness-action="map-rebuild">\u041f\u0435\u0440\u0435\u0441\u043e\u0431\u0440\u0430\u0442\u044c</button>';
       } else if (phase === "failed") {
-        actions.innerHTML = '<span class="text-muted">\u041E\u0448\u0438\u0431\u043A\u0430 \u0441\u0431\u043E\u0440\u043A\u0438</span>';
+        actions.innerHTML = '<span class="text-muted">\u041e\u0448\u0438\u0431\u043a\u0430 \u0441\u0431\u043e\u0440\u043a\u0438</span> <button type="button" class="btn btn-outline-secondary btn-sm ms-2" data-harness-action="map-rebuild">\u041f\u043e\u0432\u0442\u043e\u0440\u0438\u0442\u044c</button>';
       }
       messageWrapper.appendChild(actions);
     }
@@ -18873,7 +19353,7 @@ function createMessageElement(message) {
       initHarnessCharts(bodyElement);
     });
   } else if (message.role === "user") {
-    bodyElement.textContent = message.content;
+    bodyElement.textContent = harnessNormalizeUnicode(message.content);
   }
   return messageWrapper;
 }
@@ -18907,6 +19387,7 @@ function updateModelBubbleContent(messageId, newContent, isStreamingUpdate = fal
     return;
   }
   destroyHarnessCharts(messageDiv);
+  harnessSyncEmojiBubbleBodyClass(messageDiv, newContent);
   messageDiv.innerHTML = formatModelBubbleHtml(newContent, isStreamingUpdate);
   try {
     addCodeActionsToBubble(messageDiv);
@@ -18958,7 +19439,8 @@ function handleDownloadCodeClick(button) {
   URL.revokeObjectURL(url);
 }
 function escapeHtml(unsafe) {
-  return unsafe.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+  var s = harnessNormalizeUnicode(unsafe);
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
 }
 function harnessIn1cBackend() {
   return window.__1CHarnessBackend === true || new URLSearchParams(window.location.search).get("backend") === "1c";
@@ -18977,12 +19459,15 @@ async function openE1cNavigationLink(url) {
 }
 function formatModelBubbleHtml(content, isStreamingUpdate) {
   if (content && String(content).trim()) {
-    const text = String(content);
+    const text = harnessNormalizeUnicode(content);
     try {
+      if (harnessShouldUsePlainBubble(text)) {
+        return harnessFormatPlainBubbleHtml(text, harnessIn1cBackend());
+      }
       return marked.parse(text);
     } catch (e) {
       if (window.console) console.error(e);
-      return `<p style="white-space: pre-wrap;">${escapeHtml(text)}</p>`;
+      return harnessFormatPlainBubbleHtml(text, false);
     }
   }
   if (isStreamingUpdate) return "";
@@ -19034,7 +19519,7 @@ function deriveSessionTitle() {
   let text = String(userMsg.content || "");
   text = text.replace(/^Attached Files:[\s\S]*?User Message:\n/m, "").trim();
   text = text.split("\n")[0].trim();
-  if (text.length > 42) text = `${text.slice(0, 41)}\u2026`;
+  if (harnessCodePointCount(text) > 42) text = harnessTruncateByCodePoints(text, 42);
   return text || `${DEFAULT_SESSION_NAME} ${(/* @__PURE__ */ new Date()).toLocaleString("ru-RU")}`;
 }
 function persistCurrentSession() {
