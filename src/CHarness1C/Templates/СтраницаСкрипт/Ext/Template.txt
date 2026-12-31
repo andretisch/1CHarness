@@ -12540,11 +12540,28 @@ function waitDomBridge(id, timeoutMs) {
     });
   });
 }
-async function invoke1cTool(tool, args, options = {}) {
+const BRIDGE_TOOL_TIMEOUT_MS = 9e4;
+const BRIDGE_SLOW_TOOL_TIMEOUT_MS = 12e4;
+const BRIDGE_SLOW_TOOLS = /* @__PURE__ */ new Set([
+  "report_compose",
+  "report_describe",
+  "inspect_metadata",
+  "run_query",
+  "explore_data",
+  "fs_write",
+  "fs_read"
+]);
+function bridgeTimeoutForTool(tool, options) {
   var _a;
+  if ((_a = options) == null ? void 0 : _a.timeoutMs) return options.timeoutMs;
+  return BRIDGE_SLOW_TOOLS.has(tool) ? BRIDGE_SLOW_TOOL_TIMEOUT_MS : BRIDGE_TOOL_TIMEOUT_MS;
+}
+function isBridgeTimeoutError(err) {
+  return String(err && err.message || err || "").indexOf("\u0422\u0430\u0439\u043C\u0430\u0443\u0442 \u043C\u043E\u0441\u0442\u0430") >= 0;
+}
+async function invoke1cToolOnce(tool, args, timeoutMs) {
   const id = `tool-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const payload = { type: "tool.invoke", id, tool, arguments: args || {} };
-  const timeoutMs = (_a = options.timeoutMs) != null ? _a : 3e4;
   const dataPromise = waitDomBridge(id, timeoutMs);
   postDomBridge(payload);
   const data = await dataPromise;
@@ -12557,6 +12574,24 @@ ${data.hints.join("\n")}`;
     return { ok: !!data.ok, result: data.result, error };
   }
   return { ok: false, error: data.error || "\u041D\u0435\u0432\u0435\u0440\u043D\u044B\u0439 \u043E\u0442\u0432\u0435\u0442 \u043C\u043E\u0441\u0442\u0430" };
+}
+async function invoke1cTool(tool, args, options = {}) {
+  const timeoutMs = bridgeTimeoutForTool(tool, options);
+  try {
+    return await invoke1cToolOnce(tool, args, timeoutMs);
+  } catch (e) {
+    if (!isBridgeTimeoutError(e)) throw e;
+    try {
+      drainHarnessInboundOnce();
+    } catch (_) {
+    }
+    try {
+      return await invoke1cToolOnce(tool, args, timeoutMs);
+    } catch (e2) {
+      if (!isBridgeTimeoutError(e2)) throw e2;
+      return { ok: false, error: String(e2 && e2.message || e2) };
+    }
+  }
 }
 function drainHarnessInboundOnce() {
   const el = document.getElementById("harness-1c-inbound");
@@ -13217,9 +13252,7 @@ async function executeToolCall(tc) {
   } catch {
     return { ok: false, error: "\u041D\u0435\u043A\u043E\u0440\u0440\u0435\u043A\u0442\u043D\u044B\u0435 arguments JSON" };
   }
-  const slowTools = /* @__PURE__ */ new Set(["report_compose", "report_describe"]);
-  const timeoutMs = slowTools.has(fn2.name) ? 12e4 : void 0;
-  const out = await invoke1cTool(fn2.name, args, timeoutMs ? { timeoutMs } : {});
+  const out = await invoke1cTool(fn2.name, args);
   if (fn2.name === "fs_write" && out.ok && args && args.path === CONFIG_MAP_PATH) invalidateConfigMapCache();
   return out;
 }
@@ -13780,7 +13813,19 @@ function isUnfLikeConfiguration(configurationName) {
 }
 function invokeMapTool(tool, args, signal) {
   if (signal && signal.aborted) return Promise.reject(createAbortError());
-  return raceAbort(invoke1cTool(tool, args), signal);
+  return raceAbort(invoke1cTool(tool, args, { timeoutMs: bridgeTimeoutForTool(tool) }), signal);
+}
+async function writeMapMarkdownDurable(content, signal) {
+  let last = { ok: false, error: "map write not started" };
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    last = await invokeMapTool("fs_write", { path: CONFIG_MAP_PATH, content }, signal);
+    if (last && last.ok) {
+      const readBack = await invokeMapTool("fs_read", { path: CONFIG_MAP_PATH }, signal);
+      if (readBack && readBack.ok) return last;
+      last = { ok: false, error: readBack && readBack.error || "map read-back failed" };
+    }
+  }
+  return last;
 }
 async function currentBaseHasMetadata(fullName, signal) {
   const meta = await invokeMapTool("inspect_metadata", { name: fullName }, signal);
@@ -13889,7 +13934,7 @@ async function buildUnfVerifiedMap(sessionResult, signal) {
   }
   const verified = probes.filter((p) => p && p.used);
   const content = formatVerifiedUnfMapMarkdown(sessionResult, probes.filter(Boolean));
-  const out = await invokeMapTool("fs_write", { path: CONFIG_MAP_PATH, content }, signal);
+  const out = await writeMapMarkdownDurable(content, signal);
   return { out, verifiedCount: verified.length, probes };
 }
 async function writeFallbackConfigMap(sessionResult, signal) {
@@ -13931,7 +13976,7 @@ updatedAt: ${today}
 |------|-----|-----|--------|
 | \u2014 | \u2014 | \u2014 | \u0447\u0435\u0440\u043D\u043E\u0432\u0438\u043A |
 `;
-  return invokeMapTool("fs_write", { path: CONFIG_MAP_PATH, content }, signal);
+  return writeMapMarkdownDurable(content, signal);
 }
 const MAP_BUILDER_SYSTEM_APPEND = `
 
@@ -13967,6 +14012,34 @@ configurationSynonym: ${cfgSyn}
   }
   const userTask = opts.task || "\u041F\u043E\u0441\u0442\u0440\u043E\u0439 data/map.md \u0434\u043B\u044F \u0442\u0435\u043A\u0443\u0449\u0435\u0439 \u043A\u043E\u043D\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u0438: frontmatter \u0438\u0437 session_now, ## Topics, ## Objects (used yes/no), ## Flows. \u0421\u043D\u0430\u0447\u0430\u043B\u0430 inspect_metadata, \u043F\u043E\u0442\u043E\u043C run_query \u041F\u0415\u0420\u0412\u042B\u0415 1, \u0432 \u043A\u043E\u043D\u0446\u0435 fs_write \u043F\u043E\u043B\u043D\u043E\u0433\u043E \u0444\u0430\u0439\u043B\u0430.";
   try {
+    if (isUnfLikeConfiguration(cfgName) || await shouldBuildVerifiedMapFromCurrentBase(signal)) {
+      if (typeof opts.onToolEvent === "function") {
+        opts.onToolEvent({ phase: "start", name: "inspect_metadata", id: "map-unf-verified" });
+      }
+      const built = await buildUnfVerifiedMap(session.ok ? session.result : {}, signal);
+      if (typeof opts.onToolEvent === "function") {
+        opts.onToolEvent({
+          phase: "done",
+          name: "fs_write",
+          id: "map-unf-verified",
+          ok: !!(built.out && built.out.ok),
+          result: { verifiedCount: built.verifiedCount }
+        });
+      }
+      invalidateConfigMapCache();
+      const verifiedCheck = await checkMap();
+      if (verifiedCheck.status === "ok") {
+        return {
+          ok: true,
+          result: {
+            summary: `\u041A\u0430\u0440\u0442\u0430 \u0423\u041D\u0424 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0430 (\u043F\u0440\u043E\u0432\u0435\u0440\u0435\u043D\u043E \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u043E\u0432 used:yes \u2014 ${built.verifiedCount}).`,
+            mapStatus: verifiedCheck.status,
+            mapMessage: verifiedCheck.message,
+            fallbackMap: false
+          }
+        };
+      }
+    }
     let turn = await runAgentTurn({
       messages: [{ role: "system", content: system }, { role: "user", content: userTask }],
       tools: MAP_BUILDER_TOOLS,
