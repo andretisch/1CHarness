@@ -2185,6 +2185,52 @@ body {
   color: var(--danger) !important;
 }
 
+/* Session confirmation panel inside the page */
+.kb-session-dialog {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(0, 26, 51, 0.45);
+}
+
+.kb-session-dialog-panel {
+  width: 100%;
+  max-width: 24rem;
+  padding: 1rem 1.1rem;
+  border-radius: 12px;
+  background: var(--surface, #ffffff);
+  color: var(--text, #0d2137);
+  border: 1px solid var(--border-soft, #e4eef8);
+  box-shadow: 0 12px 36px rgba(0, 26, 51, 0.3);
+}
+
+.kb-session-dialog-text {
+  margin-bottom: 0.85rem;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  word-wrap: break-word;
+}
+
+.kb-session-dialog-input {
+  margin-bottom: 0.85rem;
+}
+
+.kb-session-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.kb-session-dialog-actions .btn + .btn {
+  margin-left: 0.5rem;
+}
+
 .kb-sessions-empty {
   font-size: 0.78rem;
   color: var(--muted);
@@ -2706,6 +2752,7 @@ code.hljs {
         <input type="hidden" id="harness-1c-cmd" value="" />
         <textarea id="harness-1c-outbound" style="display:none" aria-hidden="true"></textarea>
         <textarea id="harness-1c-inbound" style="display:none" aria-hidden="true"></textarea>
+        <textarea id="harness-1c-ack" style="display:none" aria-hidden="true"></textarea>
         <button type="button" id="harness-1c-signal" tabindex="-1" aria-hidden="true">.</button>
     </div>
     <input type="text" id="harness-ui-inject" autocomplete="off" tabindex="0"
@@ -2766,8 +2813,8 @@ code.hljs {
                                         <label for="fileInput" class="compose-icon-btn mb-0" title="Прикрепить файлы" aria-label="Прикрепить файлы">+</label>
                                         <textarea class="compose-input" id="chatInput" placeholder="Добавьте сообщение…" rows="1"></textarea>
                                         <button type="button" class="compose-send" id="sendButton" title="Отправить" aria-label="Отправить"
-                                            onclick="if(window.__harnessSendFromComposer){window.__harnessSendFromComposer();}else if(window.__harnessTrySendChat){window.__harnessTrySendChat();}return false;"
-                                            onmousedown="if(window.__harnessSendFromComposer){window.__harnessSendFromComposer();}else if(window.__harnessTrySendChat){window.__harnessTrySendChat();}return false;">
+                                            onclick="if(window.__harnessActivateComposer){window.__harnessActivateComposer();}else if(window.__harnessTrySendChat){window.__harnessTrySendChat();}return false;"
+                                            onmousedown="if(window.__harnessActivateComposer){window.__harnessActivateComposer();}else if(window.__harnessTrySendChat){window.__harnessTrySendChat();}return false;">
                                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
                                         </button>
                                     </div>
@@ -2889,9 +2936,30 @@ code.hljs {
         </div>
     </div>
 <script>
-window.__HARNESS_DISK = {"config.json": "{\n  \"connection\": {\n    \"provider\": \"gptunnel\",\n    \"apiBase\": \"https://gptunnel.ru/v1\",\n    \"apiStyle\": \"openai\",\n    \"model\": \"qwen3.8-flash\",\n    \"apiKey\": \"\",\n    \"anonymize\": true\n  },\n  \"generation\": {\n    \"temperature\": 0.4\n  },\n  \"setup\": {\n    \"complete\": false\n  }\n}\n", "manifest.json": "[\n  \"config.json\",\n  \"manifest.json\",\n  \"agents/default.md\",\n  \"agents/data-explorer.md\",\n  \"data/sample.txt\",\n  \"skills/query.md\",\n  \"skills/config-map.md\",\n  \"sessions/.gitkeep\"\n]\n", "agents/default.md": "# 1СХарнесс — агент по умолчанию\n\nТы помощник на платформе 1С:Предприятие. Отвечай по-русски, кратко и по делу.\n\n## Инструменты\n\nФайлы только внутри workspace, через инструменты:\n\n- `fs_list`, `fs_read`, `fs_write`\n- `session_now` — дата сеанса\n- `calc` — арифметика\n- `find_in_chat` — поиск по сохранённым диалогам\n- `find_skill` — playbook в `skills/` и `agents/`\n- `draw_chart` — график bar, line или hbar\n\nЗапросы к базе, метаданные, отчёты и формы (`run_query`, `inspect_metadata`, `read_object`, `make_navlink`, `sketch_query`, `delegate_task`, `report_describe`, `report_run`, `report_compose`, `open_draft`) выполняются только в сеансе 1С. Не выдумывай строки выборки и не пиши в информационную базу.\n\nНе выдумывай содержимое файлов: если нужны данные — вызови инструмент.\n", "agents/data-explorer.md": "# Субагент данных 1СХарнесс\n\nТы работаешь **внутри** сеанса 1С. Задача приходит одной фразой от главного агента. Твой результат увидит только он — пользователь твои промежуточные шаги не читает.\n\n## Цель\n\nНайти в **реальной** конфигурации нужные объекты метаданных, выполнить запросы и вернуть **короткий итог с цифрами из базы**. Ничего не выдумывай.\n\n## Инструменты\n\n- `inspect_metadata` — структура объекта (`Справочник.…`, `Документ.…`, `РегистрНакопления.…`, `РегистрСведений.…`)\n- `sketch_query` — только черновик; строки из него не считаются фактом\n- `run_query` — единственный источник строк и чисел; используй `params` для `&Параметр`\n- `report_describe` / `report_run` — если задача про готовый отчёт\n\nНе используй файлы workspace, `delegate_task` и прочие инструменты — их у тебя нет.\n\n## Карта конфигурации\n\nВ начале хода тебе передаётся блок **«Карта data/map.md»** (если файл проверен). В карте:\n\n- `topics` — где искать деньги, товары, долги, продажи, цены;\n- `objects` — только нужные объекты, `queryHints`, флаг `used`;\n- `flows` — что документ/действие пишет в какой регистр.\n\nСначала иди по карте и `topics`, потом уточняй `inspect_metadata`. Если карты нет или конфигурация другая — ищи объекты через `inspect_metadata`, не опирайся на память о «тестовом срезе».\n\n## Порядок работы\n\n1. Пойми тему задачи и сопоставь с `topics` / `objects` карты.\n2. Если объекта нет в карте — `inspect_metadata` по похожим именам в **этой** конфигурации.\n3. Составь запрос на языке 1С. Остатки — `.Остатки`, обороты — `.Обороты`, срез цен — `.СрезПоследних`.\n4. При ошибке запроса прочитай текст ошибки, поправь объект или поле, **не повторяй** тот же текст без изменений.\n5. Лимит `run_query` — не больше 50, если не нужна детализация.\n\n## Ответ главному агенту\n\nЗакончи **одним** сообщением без вызова инструментов:\n\n- 2–6 предложений или короткий список: что нашёл, ключевые числа, чего нет в базе.\n- Для каждой цифры укажи источник одной строкой (например: «РегистрНакопления.ДенежныеСредства.Остатки, поле СуммаОстаток»).\n- Если данных нет — явно напиши, какой запрос или объект не сработал и **точный** текст ошибки из инструмента.\n- Не перечисляй десятки строк таблицы — только итоги и до 3 примеров строк при необходимости.\n\nОтвечай по-русски.\n", "data/sample.txt": "Демо-файл для инструмента read_file.\nОбороты по счёту 51 за март 2026 — заглушка 1С.\n", "skills/query.md": "# Эскиз запроса\n\nКогда пользователь просит выборку из базы, не выдумывай результат.\n\n1. Уточни объект, период и измерения.\n2. Вызови `sketch_query` с формулировкой задачи.\n3. Текст запроса выполняет только `run_query` в сеансе 1С.\n4. Ссылки передавай как `{ \"type\", \"uuid\" }`.\n", "skills/config-map.md": "# Карта данных конфигурации (`data/map.md`)\n\nКарта — **не** полная выгрузка метаданных. В Markdown фиксируются темы (деньги, склад, долги, продажи…), **используемые** объекты, подсказки к запросам и таблица **flows** (что на что влияет).\n\nСубагент `explore_data` читает карту из `data/map.md`. Без карты или при другом `configurationName` в новом диалоге пользователю предлагают построить карту (кнопки «Да» / «Нет»).\n\n## Файл и frontmatter\n\nПуть: **`data/map.md`**. В начале — YAML frontmatter между `---`:\n\n```markdown\n---\nversion: 1\nconfigurationName: УправлениеНебольшойФирмойУчебная\nconfigurationSynonym: Управление нашей фирмой (учебная)\nupdatedAt: 2026-10-29\n---\n```\n\n- `configurationName` — строго `session_now.configurationName` текущего сеанса.\n- `version` — всегда `1` в этой версии формата.\n\n## Разделы тела документа\n\n1. **`## Topics`** — подзаголовки `### <id> — <подпись>`, списки `- objects:` или `- note:` (если учёт не ведётся).\n2. **`## Objects`** — подзаголовок `### ПолноеИмяОбъекта`, булево `- used: yes|no`, `- topics:`, `- query:` / `- report_run:`.\n3. **`## Flows`** — таблица Markdown: From | To | On | Effect.\n\nОбъект с `used: no` оставляют в карте, чтобы не искать его снова.\n\n## Алгоритм сборки (субагент)\n\n1. `session_now` → записать `configurationName` / `configurationSynonym` в frontmatter.\n2. Темы: money, inventory, sales, receivables, payables, prices, nomenclature — для каждой найти регистры через `inspect_metadata` (типовые имена УНФ) или `- note: не найден`.\n3. Для каждого найденного объекта — `inspect_metadata`, кратко `- query:` с виртуальной таблицей (`.Остатки`, `.Обороты`, `.СрезПоследних`).\n4. Проверка: `run_query` с `ПЕРВЫЕ 1` (ключевое слово **`ИЗ`** кириллицей, не «Из»); при ошибке — `used: no`. Поле `Имя` у регистра **не** существует — только ресурсы/измерения из `inspect_metadata`.\n5. **`used: yes` только после успешного `run_query`**. Черновик без проверки допустим только как `used: no`.\n6. **Flows** — документы, которые пишут регистры при проведении (из метаданных и смысла конфигурации).\n7. **`fs_write`** path `data/map.md` — **полный** Markdown (frontmatter + тело), UTF-8, без JSON.\n\nДля УНФ (`configurationName` содержит «Небольшой» / «УправлениеНебольшой»): после субагента платформа может дополнительно проверить типовые регистры (Запасы, ДенежныеСредства, расчёты…) и проставить `used: yes` с рабочим запросом.\n\n## Шаблон минимальной карты\n\n```markdown\n---\nversion: 1\nconfigurationName: ИМЯ_ИЗ_СЕАНСА\nconfigurationSynonym:\nupdatedAt: 2026-10-29\n---\n\n# Карта данных конфигурации\n\n## Topics\n\n### money — Деньги\n- objects: РегистрНакопления.…\n\n## Objects\n\n### РегистрНакопления.Пример\n- used: yes\n- topics: money\n- query: `…Остатки`, поле СуммаОстаток\n\n## Flows\n\n| From | To | On | Effect |\n|------|-----|-----|--------|\n| Документ.… | Регистр… | Проведение | … |\n```\n\n## Ограничения\n\n- Не включай в карту все объекты конфигурации — только нужные агенту.\n- Не выдумывай имена регистров: только после успешного `inspect_metadata` или `run_query`.\n- После записи файла кратко сообщи, сколько объектов с `used: yes` и какие темы закрыты.\n", "sessions/.gitkeep": ""}
+window.__HARNESS_DISK = {"config.json": "{\n  \"connection\": {\n    \"provider\": \"gptunnel\",\n    \"apiBase\": \"https://gptunnel.ru/v1\",\n    \"apiStyle\": \"openai\",\n    \"model\": \"qwen3.8-flash\",\n    \"apiKey\": \"\",\n    \"anonymize\": true\n  },\n  \"generation\": {\n    \"temperature\": 0.4\n  },\n  \"setup\": {\n    \"complete\": false\n  }\n}\n", "manifest.json": "[\n  \"config.json\",\n  \"manifest.json\",\n  \"agents/default.md\",\n  \"agents/data-explorer.md\",\n  \"data/sample.txt\",\n  \"skills/query.md\",\n  \"skills/config-map.md\",\n  \"sessions/.gitkeep\"\n]\n", "agents/default.md": "# 1СХарнесс — агент по умолчанию\n\nТы помощник на платформе 1С:Предприятие. Отвечай по-русски, кратко и по делу.\n\n## Инструменты\n\nФайлы только внутри workspace, через инструменты:\n\n- `fs_list`, `fs_read`, `fs_write`\n- `session_now` — дата сеанса\n- `calc` — арифметика\n- `find_in_chat` — поиск по сохранённым диалогам\n- `find_skill` — playbook в `skills/` и `agents/`\n- `draw_chart` — график bar, line или hbar\n\nЗапросы к базе, метаданные, отчёты и формы (`run_query`, `inspect_metadata`, `read_object`, `make_navlink`, `sketch_query`, `delegate_task`, `report_describe`, `report_run`, `report_compose`, `open_draft`) выполняются только в сеансе 1С. Не выдумывай строки выборки и не пиши в информационную базу.\n\nНе выдумывай содержимое файлов: если нужны данные — вызови инструмент.\n", "agents/data-explorer.md": "# Субагент данных 1СХарнесс\n\nТы работаешь **внутри** сеанса 1С. Задача приходит одной фразой от главного агента. Твой результат увидит только он — пользователь твои промежуточные шаги не читает.\n\n## Цель\n\nНайти в **реальной** конфигурации нужные объекты метаданных, выполнить запросы и вернуть **короткий итог с цифрами из базы**. Ничего не выдумывай.\n\n## Инструменты\n\n- `inspect_metadata` — структура объекта (`Справочник.…`, `Документ.…`, `РегистрНакопления.…`, `РегистрСведений.…`)\n- `sketch_query` — только черновик; строки из него не считаются фактом\n- `run_query` — единственный источник строк и чисел; используй `params` для `&Параметр`\n- `report_describe` / `report_run` — если задача про готовый отчёт\n\nНе используй файлы workspace, `delegate_task` и прочие инструменты — их у тебя нет.\n\n## Карта конфигурации\n\nВ начале хода тебе передаётся блок **«Карта data/map.md»** (если файл проверен). В карте:\n\n- `topics` — где искать деньги, товары, долги, продажи, цены;\n- `objects` — только нужные объекты, `queryHints`, флаг `used`;\n- `flows` — что документ/действие пишет в какой регистр.\n\nСначала иди по карте и `topics`, потом уточняй `inspect_metadata`. Если карты нет или конфигурация другая — ищи объекты через `inspect_metadata`, не опирайся на память о «тестовом срезе».\n\n## Порядок работы\n\n1. Пойми тему задачи и сопоставь с `topics` / `objects` карты.\n2. Если объекта нет в карте — `inspect_metadata` по похожим именам в **этой** конфигурации.\n3. Составь запрос на языке 1С. Остатки — `.Остатки`, обороты — `.Обороты`, срез цен — `.СрезПоследних`.\n4. При ошибке запроса прочитай текст ошибки, поправь объект или поле, **не повторяй** тот же текст без изменений.\n5. Лимит `run_query` — не больше 50, если не нужна детализация.\n\n## Ответ главному агенту\n\nЗакончи **одним** сообщением без вызова инструментов:\n\n- 2–6 предложений или короткий список: что нашёл, ключевые числа, чего нет в базе.\n- Для каждой цифры укажи источник одной строкой (например: «РегистрНакопления.ДенежныеСредства.Остатки, поле СуммаОстаток»).\n- Если данных нет — явно напиши, какой запрос или объект не сработал и **точный** текст ошибки из инструмента.\n- Не перечисляй десятки строк таблицы — только итоги и до 3 примеров строк при необходимости.\n\nОтвечай по-русски.\n", "data/sample.txt": "Демо-файл для инструмента read_file.\nОбороты по счёту 51 за март 2026 — заглушка 1С.\n", "skills/query.md": "# Эскиз запроса\n\nКогда пользователь просит выборку из базы, не выдумывай результат.\n\n1. Уточни объект, период и измерения.\n2. Вызови `sketch_query` с формулировкой задачи.\n3. Текст запроса выполняет только `run_query` в сеансе 1С.\n4. Ссылки передавай как `{ \"type\", \"uuid\" }`.\n", "skills/config-map.md": "# Карта данных конфигурации (`data/map.md`)\n\nКарта — **не** полная выгрузка метаданных. В Markdown фиксируются темы (деньги, склад, долги, продажи…), **используемые** объекты, подсказки к запросам и таблица **flows** (что на что влияет).\n\nСубагент `explore_data` читает карту из `data/map.md`. Без карты или при другом `configurationName` в новом диалоге пользователю предлагают построить карту (кнопки «Да» / «Нет»).\n\n## Файл и frontmatter\n\nПуть: **`data/map.md`**. В начале — YAML frontmatter между `---`:\n\n```markdown\n---\nversion: 1\nconfigurationName: УправлениеНебольшойФирмойУчебная\nconfigurationSynonym: Управление нашей фирмой (учебная)\nupdatedAt: 2026-10-29\n---\n```\n\n- `configurationName` — строго `session_now.configurationName` текущего сеанса.\n- `version` — всегда `1` в этой версии формата.\n\n## Разделы тела документа\n\n1. **`## Topics`** — подзаголовки `### <id> — <подпись>`, списки `- objects:` или `- note:` (если учёт не ведётся).\n2. **`## Objects`** — подзаголовок `### ПолноеИмяОбъекта`, булево `- used: yes|no`, `- topics:`, `- query:` / `- report_run:`.\n3. **`## Flows`** — таблица Markdown: From | To | On | Effect.\n\nОбъект с `used: no` оставляют в карте, чтобы не искать его снова.\n\n## Алгоритм сборки (субагент)\n\n1. `session_now` → записать `configurationName` / `configurationSynonym` в frontmatter.\n2. Темы: money, inventory, sales, receivables, payables, prices, nomenclature — для каждой вызвать `inspect_metadata` по текущей базе. РегистрНакопления.Продажи и РегистрСведений.ЦеныНоменклатуры включать, если они есть в метаданных этой базы. Если объекта нет — `- note: не найден`.\n3. Для каждого найденного объекта — `inspect_metadata`, кратко `- query:` с виртуальной таблицей (`.Остатки`, `.Обороты`, `.СрезПоследних`).\n4. Проверка: `run_query` с `ПЕРВЫЕ 1` (ключевое слово **`ИЗ`** кириллицей, не «Из»); при ошибке — `used: no`. Поле `Имя` у регистра **не** существует — только ресурсы/измерения из `inspect_metadata`.\n5. **`used: yes` только после успешного `run_query`**. Черновик без проверки допустим только как `used: no`.\n6. **Flows** — документы, которые пишут регистры при проведении (из метаданных и смысла конфигурации).\n7. **`fs_write`** path `data/map.md` — **полный** Markdown (frontmatter + тело), UTF-8, без JSON.\n\nПосле субагента платформа проверяет регистры текущей базы через `inspect_metadata` (Запасы, ДенежныеСредства, расчёты, Продажи, ЦеныНоменклатуры) и проставляет `used: yes` только если объект есть и `run_query` прошёл.\n\n## Шаблон минимальной карты\n\n```markdown\n---\nversion: 1\nconfigurationName: ИМЯ_ИЗ_СЕАНСА\nconfigurationSynonym:\nupdatedAt: 2026-10-29\n---\n\n# Карта данных конфигурации\n\n## Topics\n\n### money — Деньги\n- objects: РегистрНакопления.…\n\n## Objects\n\n### РегистрНакопления.Пример\n- used: yes\n- topics: money\n- query: `…Остатки`, поле СуммаОстаток\n\n## Flows\n\n| From | To | On | Effect |\n|------|-----|-----|--------|\n| Документ.… | Регистр… | Проведение | … |\n```\n\n## Ограничения\n\n- Не включай в карту все объекты конфигурации — только нужные агенту.\n- Не выдумывай имена регистров: только после успешного `inspect_metadata` или `run_query`.\n- После записи файла кратко сообщи, сколько объектов с `used: yes` и какие темы закрыты.\n", "sessions/.gitkeep": ""}
 </script>
 <script>
+/* WebKit 605 lacks trimStart/trimEnd/flat, which marked uses for lists. */
+(function(){
+  function def(proto,name,fn){
+    if(proto[name])return;
+    try{Object.defineProperty(proto,name,{value:fn,writable:true,configurable:true});}catch(e){proto[name]=fn;}
+  }
+  def(String.prototype,"trimStart",function(){return String(this).replace(/^\s+/,"");});
+  def(String.prototype,"trimEnd",function(){return String(this).replace(/\s+$/,"");});
+  def(Array.prototype,"flat",function(depth){
+    var d=depth===undefined?1:Math.floor(Number(depth))||0;
+    var out=[];
+    (function walk(list,left){
+      for(var i=0;i<list.length;i++){
+        if(!(i in list))continue;
+        var v=list[i];
+        if(left>0&&Array.isArray(v))walk(v,left-1);else out.push(v);
+      }
+    })(this,d);
+    return out;
+  });
+})();
 /**
  * marked v15.0.12 - a markdown parser
  * Copyright (c) 2011-2025, Christopher Jeffrey. (MIT Licensed)
@@ -15363,14 +15431,31 @@ function postDomBridge(payload) {
   var _a;
   const json = JSON.stringify(payload);
   const cmdEl = document.getElementById("harness-1c-cmd");
-  const outEl = document.getElementById("harness-1c-outbound");
-  const sigEl = document.getElementById("harness-1c-signal");
   if (cmdEl) cmdEl.value = String((payload == null ? void 0 : payload.type) || "tool.invoke");
-  if (outEl) outEl.value = json;
-  if (sigEl) {
-    try {
-      sigEl.click();
-    } catch (_) {
+  if (typeof window.harnessEnqueueBridgePacket === "function") {
+    window.harnessEnqueueBridgePacket(payload);
+  } else {
+    const outEl = document.getElementById("harness-1c-outbound");
+    const sigEl = document.getElementById("harness-1c-signal");
+    if (outEl) {
+      let queue = [];
+      try {
+        const raw = outEl.value || "";
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          queue = Array.isArray(parsed) ? parsed : [parsed];
+        }
+      } catch (_) {
+        queue = [];
+      }
+      queue.push(payload);
+      outEl.value = JSON.stringify(queue);
+    }
+    if (sigEl) {
+      try {
+        sigEl.click();
+      } catch (_) {
+      }
     }
   }
   const bridge = document.getElementById("harness-1c-bridge");
@@ -15380,27 +15465,6 @@ function postDomBridge(payload) {
   } catch (_) {
   }
   document.dispatchEvent(new CustomEvent("harness-1c-request", { detail: payload }));
-}
-const BRIDGE_TOOL_TIMEOUT_MS = 9e4;
-const BRIDGE_SLOW_TOOLS = /* @__PURE__ */ new Set([
-  "inspect_metadata",
-  "run_query",
-  "fs_write",
-  "report_compose",
-  "report_describe",
-  "delegate_task",
-  "explore_data"
-]);
-let bridgeInboundPollTimer = null;
-function ensureBridgeInboundPoll() {
-  if (bridgeInboundPollTimer != null) return;
-  bridgeInboundPollTimer = setInterval(() => {
-    drainHarnessInboundOnce();
-    if (bridgeWaiters.size === 0) {
-      clearInterval(bridgeInboundPollTimer);
-      bridgeInboundPollTimer = null;
-    }
-  }, 250);
 }
 function waitDomBridge(id, timeoutMs) {
   return new Promise((resolve, reject) => {
@@ -15414,56 +15478,83 @@ function waitDomBridge(id, timeoutMs) {
         resolve(data);
       }
     });
-    ensureBridgeInboundPoll();
   });
 }
-function sleepMs(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+const BRIDGE_TOOL_TIMEOUT_MS = 9e4;
+const BRIDGE_SLOW_TOOL_TIMEOUT_MS = 12e4;
+const BRIDGE_SLOW_TOOLS = /* @__PURE__ */ new Set([
+  "report_compose",
+  "report_describe",
+  "inspect_metadata",
+  "run_query",
+  "explore_data",
+  "fs_write",
+  "fs_read"
+]);
+function bridgeTimeoutForTool(tool, options) {
+  var _a;
+  if ((_a = options) == null ? void 0 : _a.timeoutMs) return options.timeoutMs;
+  return BRIDGE_SLOW_TOOLS.has(tool) ? BRIDGE_SLOW_TOOL_TIMEOUT_MS : BRIDGE_TOOL_TIMEOUT_MS;
+}
+function isBridgeTimeoutError(err) {
+  return String(err && err.message || err || "").indexOf("\u0422\u0430\u0439\u043C\u0430\u0443\u0442 \u043C\u043E\u0441\u0442\u0430") >= 0;
+}
+async function invoke1cToolOnce(tool, args, timeoutMs) {
+  const id = `tool-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const payload = { type: "tool.invoke", id, tool, arguments: args || {} };
+  const dataPromise = waitDomBridge(id, timeoutMs);
+  postDomBridge(payload);
+  const data = await dataPromise;
+  if (data.type === "tool.result") {
+    let error = data.error;
+    if (!data.ok && Array.isArray(data.hints) && data.hints.length) {
+      error = `${error}
+${data.hints.join("\n")}`;
+    }
+    return { ok: !!data.ok, result: data.result, error };
+  }
+  return { ok: false, error: data.error || "\u041D\u0435\u0432\u0435\u0440\u043D\u044B\u0439 \u043E\u0442\u0432\u0435\u0442 \u043C\u043E\u0441\u0442\u0430" };
 }
 async function invoke1cTool(tool, args, options = {}) {
-  var _a, _b;
-  const timeoutMs = (_a = options.timeoutMs) != null ? _a : BRIDGE_SLOW_TOOLS.has(tool) ? 12e4 : BRIDGE_TOOL_TIMEOUT_MS;
-  const retries = (_b = options.retries) != null ? _b : BRIDGE_SLOW_TOOLS.has(tool) ? 1 : 0;
-  const soft = options.soft !== false;
-  let lastError = "\u041D\u0435\u0432\u0435\u0440\u043D\u044B\u0439 \u043E\u0442\u0432\u0435\u0442 \u043C\u043E\u0441\u0442\u0430";
-  for (let attempt = 0; attempt <= retries; attempt++) {
-    const id = `tool-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const payload = { type: "tool.invoke", id, tool, arguments: args || {} };
+  const timeoutMs = bridgeTimeoutForTool(tool, options);
+  try {
+    return await invoke1cToolOnce(tool, args, timeoutMs);
+  } catch (e) {
+    if (!isBridgeTimeoutError(e)) throw e;
     try {
-      const dataPromise = waitDomBridge(id, timeoutMs);
-      postDomBridge(payload);
-      const data = await dataPromise;
-      if (data.type === "tool.result") {
-        let error = data.error;
-        if (!data.ok && Array.isArray(data.hints) && data.hints.length) {
-          error = `${error}
-${data.hints.join("\n")}`;
-        }
-        return { ok: !!data.ok, result: data.result, error };
-      }
-      lastError = data.error || "\u041D\u0435\u0432\u0435\u0440\u043D\u044B\u0439 \u043E\u0442\u0432\u0435\u0442 \u043C\u043E\u0441\u0442\u0430";
-    } catch (e) {
-      lastError = e && e.message ? e.message : String(e);
-      if (attempt < retries) {
-        await sleepMs(400 * (attempt + 1));
-        continue;
-      }
-      if (!soft) throw e;
-      return { ok: false, error: lastError };
+      drainHarnessInboundOnce();
+    } catch (_) {
+    }
+    try {
+      return await invoke1cToolOnce(tool, args, timeoutMs);
+    } catch (e2) {
+      if (!isBridgeTimeoutError(e2)) throw e2;
+      return { ok: false, error: String(e2 && e2.message || e2) };
     }
   }
-  return { ok: false, error: lastError };
 }
 function drainHarnessInboundOnce() {
   const el = document.getElementById("harness-1c-inbound");
   if (!el) return;
   const raw = el.value || "";
   if (!raw) return;
-  el.value = "";
-  if (typeof window.harnessDeliverResponse === "function") {
-    try {
-      window.harnessDeliverResponse(raw);
-    } catch (_) {
+  if (typeof window.harnessDeliverInboundRaw === "function") {
+    window.harnessDeliverInboundRaw(raw);
+    return;
+  }
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch (_) {
+    return;
+  }
+  const list = Array.isArray(data) ? data : [data];
+  for (const item of list) {
+    if (typeof window.harnessDeliverResponse === "function") {
+      try {
+        window.harnessDeliverResponse(item);
+      } catch (_) {
+      }
     }
   }
 }
@@ -15471,6 +15562,10 @@ function wireHarnessDeliverResponse() {
   const prev = window.harnessDeliverResponse;
   window.harnessDeliverResponse = function(payload) {
     const data = typeof payload === "string" ? JSON.parse(payload) : payload;
+    if (Array.isArray(data)) {
+      for (const item of data) window.harnessDeliverResponse(item);
+      return;
+    }
     if (data && data.id && bridgeWaiters.has(data.id)) {
       const waiter = bridgeWaiters.get(data.id);
       bridgeWaiters.delete(data.id);
@@ -15565,6 +15660,11 @@ function resetWorkspaceConfigLoad() {
 async function applyHarnessInitPacket(data) {
   var _a;
   if (!data || data.type !== "harness.init") return;
+  if (typeof window !== "undefined" && window.__harnessInitApplied) return;
+  if (typeof window !== "undefined") {
+    window.__harnessInitApplied = true;
+    window.__harnessInitSeen = 1;
+  }
   if (typeof data.needsFirstRun === "boolean" && typeof window !== "undefined") {
     window.__HARNESS_NEEDS_FIRST_RUN = data.needsFirstRun;
   }
@@ -15595,6 +15695,12 @@ async function completeFirstRunSetup(partial) {
   cache.connection = { ...cache.connection, ...partial };
   cache.setup = { ...cache.setup || {}, complete: true };
   await writeConfigFile();
+  return cache;
+}
+function applyOnboardingConfig(cfg) {
+  cache = mergeConfig(cfg);
+  cache.connection.apiBase = normalizeApiBase(cache.connection.apiBase);
+  configReadyPromise = Promise.resolve(cache);
   return cache;
 }
 const DEV_PROXY_BASE_RE = /\/dev-llm\/|127\.0\.0\.1:\d+\/dev-llm/i;
@@ -15630,7 +15736,7 @@ async function bootstrapLlmApiKeyFromLocalFile() {
   const keyOut = await invoke1cTool("fs_read", { path: LLM_API_KEY_LOCAL_PATH });
   if (!keyOut.ok) return false;
   const key = String((_c = (_b = keyOut.result) == null ? void 0 : _b.content) != null ? _c : "").replace(/^\uFEFF/, "").trim();
-  if (!key) return false;
+  if (!key || !cache) return false;
   cache.connection.apiKey = key;
   return true;
 }
@@ -15645,9 +15751,9 @@ async function loadWorkspaceConfig() {
     try {
       cache = mergeConfig(JSON.parse(out.result.content));
     } catch {
-      cache = mergeConfig(null);
+      if (!cache) cache = mergeConfig(null);
     }
-  } else {
+  } else if (!cache) {
     cache = mergeConfig(null);
   }
   cache.connection.apiBase = normalizeApiBase(cache.connection.apiBase);
@@ -15656,6 +15762,7 @@ async function loadWorkspaceConfig() {
     keyFromFile = await bootstrapLlmApiKeyFromLocalFile();
   } catch {
   }
+  if (!cache) return cache;
   const devBootstrap = bootstrapFromDevEnv();
   if (out.ok && (devBootstrap || keyFromFile)) {
     try {
@@ -15936,7 +16043,7 @@ function postLlmViaXhr(payload, options = {}) {
       } catch (_) {
       }
       cleanup();
-      reject(new DOMException("Aborted", "AbortError"));
+      reject(createAbortError());
     };
     if (signal == null ? void 0 : signal.aborted) {
       onAbort();
@@ -15992,6 +16099,41 @@ function extractAssistantMessage(data, apiStyle) {
     if (msg) return msg;
   }
   return (_b = (_a = data.choices) == null ? void 0 : _a[0]) == null ? void 0 : _b.message;
+}
+function llmContentToText(content) {
+  if (content == null) return "";
+  if (typeof content === "string") return content;
+  if (Array.isArray(content)) {
+    return content.map((part) => {
+      if (part == null) return "";
+      if (typeof part === "string") return part;
+      return typeof part.text === "string" ? part.text : "";
+    }).join("");
+  }
+  return String(content);
+}
+function createAbortError() {
+  const err = new Error("Aborted");
+  err.name = "AbortError";
+  return err;
+}
+function raceAbort(promise, signal) {
+  if (!signal) return promise;
+  return new Promise((resolve, reject) => {
+    const onAbort = () => reject(createAbortError());
+    if (signal.aborted) {
+      onAbort();
+      return;
+    }
+    signal.addEventListener("abort", onAbort);
+    promise.then((value) => {
+      signal.removeEventListener("abort", onAbort);
+      resolve(value);
+    }, (err) => {
+      signal.removeEventListener("abort", onAbort);
+      reject(err);
+    });
+  });
 }
 const MAX_TOOL_STEPS = 8;
 function getAgentConfig() {
@@ -16050,7 +16192,9 @@ async function executeToolCall(tc) {
   } catch {
     return { ok: false, error: "\u041D\u0435\u043A\u043E\u0440\u0440\u0435\u043A\u0442\u043D\u044B\u0435 arguments JSON" };
   }
-  return invoke1cTool(fn2.name, args, { soft: true });
+  const out = await invoke1cTool(fn2.name, args);
+  if (fn2.name === "fs_write" && out.ok && args && args.path === CONFIG_MAP_PATH) invalidateConfigMapCache();
+  return out;
 }
 function compactRowForTrace(row) {
   const out = {};
@@ -16226,15 +16370,16 @@ async function runAgentTurn(opts) {
           continue;
         }
         let out;
+        if (signal && signal.aborted) throw createAbortError();
         if (name === "explore_data") {
           let task = "";
           try {
             task = JSON.parse(((_g = tc.function) == null ? void 0 : _g.arguments) || "{}").task;
           } catch {
           }
-          out = await runExploreDataSubagent(task, { signal, onToolEvent: opts.onToolEvent });
+          out = await raceAbort(runExploreDataSubagent(task, { signal, onToolEvent: opts.onToolEvent }), signal);
         } else {
-          out = await executeToolCall(tc);
+          out = await raceAbort(executeToolCall(tc), signal);
         }
         if (out.ok && ((_h = out.result) == null ? void 0 : _h.chart)) charts.push(out.result.chart);
         if (name === "delegate_task" && out.ok && !(((_i = out.result) == null ? void 0 : _i.rows) || []).length) {
@@ -16266,7 +16411,7 @@ async function runAgentTurn(opts) {
       }
       continue;
     }
-    const content = msg.content || "";
+    const content = llmContentToText(msg.content);
     (_m = opts.onAssistantDelta) == null ? void 0 : _m.call(opts, content);
     return { content, messages: [...messages, { role: "assistant", content }], charts, masked: anonymizerLabels(vault) };
   }
@@ -16473,7 +16618,6 @@ if (isReal1CBridge()) {
   drainHarnessInboundOnce();
   setTimeout(drainHarnessInboundOnce, 400);
   setTimeout(drainHarnessInboundOnce, 1200);
-  ensureBridgeInboundPoll();
 }
 if (!isReal1CBridge()) {
   kickWorkspaceConfigLoad();
@@ -16592,7 +16736,8 @@ const UNF_TOPIC_LABELS = {
   inventory: "\u0421\u043A\u043B\u0430\u0434",
   receivables: "\u0414\u0435\u0431\u0438\u0442\u043E\u0440\u0441\u043A\u0430\u044F \u0437\u0430\u0434\u043E\u043B\u0436\u0435\u043D\u043D\u043E\u0441\u0442\u044C",
   payables: "\u041A\u0440\u0435\u0434\u0438\u0442\u043E\u0440\u0441\u043A\u0430\u044F \u0437\u0430\u0434\u043E\u043B\u0436\u0435\u043D\u043D\u043E\u0441\u0442\u044C",
-  sales: "\u041F\u0440\u043E\u0434\u0430\u0436\u0438"
+  sales: "\u041F\u0440\u043E\u0434\u0430\u0436\u0438",
+  prices: "\u0426\u0435\u043D\u044B"
 };
 const UNF_REGISTER_CANDIDATES = [
   { name: "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u0414\u0435\u043D\u0435\u0436\u043D\u044B\u0435\u0421\u0440\u0435\u0434\u0441\u0442\u0432\u0430", topics: ["money"] },
@@ -16600,10 +16745,38 @@ const UNF_REGISTER_CANDIDATES = [
   { name: "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u0420\u0430\u0441\u0447\u0435\u0442\u044B\u0421\u041F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u044F\u043C\u0438", topics: ["receivables"] },
   { name: "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u0420\u0430\u0441\u0447\u0435\u0442\u044B\u0421\u041F\u043E\u0441\u0442\u0430\u0432\u0449\u0438\u043A\u0430\u043C\u0438", topics: ["payables"] },
   { name: "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u041F\u0440\u043E\u0434\u0430\u0436\u0438", topics: ["sales"] },
-  { name: "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u0417\u0430\u043F\u0430\u0441\u044B\u041D\u0430\u0421\u043A\u043B\u0430\u0434\u0430\u0445", topics: ["inventory"] }
+  { name: "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u0417\u0430\u043F\u0430\u0441\u044B\u041D\u0430\u0421\u043A\u043B\u0430\u0434\u0430\u0445", topics: ["inventory"] },
+  { name: "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0421\u0432\u0435\u0434\u0435\u043D\u0438\u0439.\u0426\u0435\u043D\u044B\u041D\u043E\u043C\u0435\u043D\u043A\u043B\u0430\u0442\u0443\u0440\u044B", topics: ["prices"] }
 ];
 function isUnfLikeConfiguration(configurationName) {
   return /Небольшой|УправлениеНебольшой|УНФ/i.test(String(configurationName || ""));
+}
+function invokeMapTool(tool, args, signal) {
+  if (signal && signal.aborted) return Promise.reject(createAbortError());
+  return raceAbort(invoke1cTool(tool, args, { timeoutMs: bridgeTimeoutForTool(tool) }), signal);
+}
+async function writeMapMarkdownDurable(content, signal) {
+  let last = { ok: false, error: "map write not started" };
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    last = await invokeMapTool("fs_write", { path: CONFIG_MAP_PATH, content }, signal);
+    if (last && last.ok) {
+      const readBack = await invokeMapTool("fs_read", { path: CONFIG_MAP_PATH }, signal);
+      if (readBack && readBack.ok) return last;
+      last = { ok: false, error: readBack && readBack.error || "map read-back failed" };
+    }
+  }
+  return last;
+}
+async function currentBaseHasMetadata(fullName, signal) {
+  const meta = await invokeMapTool("inspect_metadata", { name: fullName }, signal);
+  return !!(meta && meta.ok);
+}
+async function shouldBuildVerifiedMapFromCurrentBase(signal) {
+  const names = UNF_REGISTER_CANDIDATES.map((c) => c.name);
+  for (const name of names) {
+    if (await currentBaseHasMetadata(name, signal)) return true;
+  }
+  return false;
 }
 function resourceNamesFromInspect(result) {
   return ((result == null ? void 0 : result.resources) || []).map((r) => typeof r === "string" ? r : r == null ? void 0 : r.name).filter(Boolean);
@@ -16615,41 +16788,26 @@ function pickProbeField(resourceNames) {
   }
   return resourceNames[0] || "";
 }
-async function probeRegisterForMap(fullName) {
-  try {
-    const meta = await invoke1cTool("inspect_metadata", { name: fullName }, { soft: true, retries: 1 });
-    if (!meta.ok) return null;
-    const resources = resourceNamesFromInspect(meta.result);
-    const field = pickProbeField(resources);
-    if (!field) {
-      return { fullName, used: false, query: "", inspect: meta.result };
-    }
-    const candidates = [
-      `\u0412\u042B\u0411\u0420\u0410\u0422\u042C \u041F\u0415\u0420\u0412\u042B\u0415 1 ${field} \u0418\u0417 ${fullName}.\u041E\u0441\u0442\u0430\u0442\u043A\u0438`,
-      `\u0412\u042B\u0411\u0420\u0410\u0422\u042C \u041F\u0415\u0420\u0412\u042B\u0415 1 ${field}\u041E\u0431\u043E\u0440\u043E\u0442 \u0418\u0417 ${fullName}.\u041E\u0431\u043E\u0440\u043E\u0442\u044B`,
-      `\u0412\u042B\u0411\u0420\u0410\u0422\u042C \u041F\u0415\u0420\u0412\u042B\u0415 1 ${field}\u041F\u0440\u0438\u0445\u043E\u0434 \u0418\u0417 ${fullName}.\u041E\u0431\u043E\u0440\u043E\u0442\u044B`
-    ];
-    for (const query of candidates) {
-      const rq = await invoke1cTool("run_query", { query, limit: 1 }, { soft: true, retries: 1 });
-      if (rq.ok) return { fullName, used: true, query, inspect: meta.result };
-    }
-    return { fullName, used: false, query: candidates[0], inspect: meta.result };
-  } catch (_) {
-    return null;
+async function probeRegisterForMap(fullName, signal) {
+  const meta = await invokeMapTool("inspect_metadata", { name: fullName }, signal);
+  if (!meta.ok) return null;
+  const resources = resourceNamesFromInspect(meta.result);
+  const field = pickProbeField(resources);
+  if (!field) {
+    return { fullName, used: false, query: "", inspect: meta.result };
   }
-}
-async function writeMapMarkdownDurable(content) {
-  let last = { ok: false, error: "fs_write \u043D\u0435 \u0432\u044B\u0437\u044B\u0432\u0430\u043B\u0441\u044F" };
-  for (let i = 0; i < 3; i++) {
-    last = await invoke1cTool(
-      "fs_write",
-      { path: CONFIG_MAP_PATH, content },
-      { soft: true, retries: 1, timeoutMs: 12e4 }
-    );
-    if (last.ok) return last;
-    await sleepMs(500 * (i + 1));
+  const candidates = [
+    `\u0412\u042B\u0411\u0420\u0410\u0422\u042C \u041F\u0415\u0420\u0412\u042B\u0415 1 ${field} \u0418\u0417 ${fullName}.\u041E\u0441\u0442\u0430\u0442\u043A\u0438`,
+    `\u0412\u042B\u0411\u0420\u0410\u0422\u042C \u041F\u0415\u0420\u0412\u042B\u0415 1 ${field}\u041E\u0431\u043E\u0440\u043E\u0442 \u0418\u0417 ${fullName}.\u041E\u0431\u043E\u0440\u043E\u0442\u044B`,
+    `\u0412\u042B\u0411\u0420\u0410\u0422\u042C \u041F\u0415\u0420\u0412\u042B\u0415 1 ${field}\u041F\u0440\u0438\u0445\u043E\u0434 \u0418\u0417 ${fullName}.\u041E\u0431\u043E\u0440\u043E\u0442\u044B`,
+    `\u0412\u042B\u0411\u0420\u0410\u0422\u042C \u041F\u0415\u0420\u0412\u042B\u0415 1 ${field} \u0418\u0417 ${fullName}.\u0421\u0440\u0435\u0437\u041F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0445`,
+    `\u0412\u042B\u0411\u0420\u0410\u0422\u042C \u041F\u0415\u0420\u0412\u042B\u0415 1 ${field} \u0418\u0417 ${fullName}`
+  ];
+  for (const query of candidates) {
+    const rq = await invokeMapTool("run_query", { query, limit: 1 }, signal);
+    if (rq.ok) return { fullName, used: true, query, inspect: meta.result };
   }
-  return last;
+  return { fullName, used: false, query: candidates[0], inspect: meta.result };
 }
 function formatVerifiedUnfMapMarkdown(sessionResult, probes) {
   const cfgName = String((sessionResult == null ? void 0 : sessionResult.configurationName) || "Unknown").trim();
@@ -16709,17 +16867,17 @@ updatedAt: ${today}
 
 ${body}`;
 }
-async function buildUnfVerifiedMap(sessionResult) {
+async function buildUnfVerifiedMap(sessionResult, signal) {
   const probes = [];
   for (const cand of UNF_REGISTER_CANDIDATES) {
-    probes.push(await probeRegisterForMap(cand.name));
+    probes.push(await probeRegisterForMap(cand.name, signal));
   }
   const verified = probes.filter((p) => p && p.used);
   const content = formatVerifiedUnfMapMarkdown(sessionResult, probes.filter(Boolean));
-  const out = await writeMapMarkdownDurable(content);
+  const out = await writeMapMarkdownDurable(content, signal);
   return { out, verifiedCount: verified.length, probes };
 }
-async function writeFallbackConfigMap(sessionResult) {
+async function writeFallbackConfigMap(sessionResult, signal) {
   const name = String((sessionResult == null ? void 0 : sessionResult.configurationName) || "Unknown").trim();
   const syn = String((sessionResult == null ? void 0 : sessionResult.configurationSynonym) || "").trim();
   const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
@@ -16758,7 +16916,7 @@ updatedAt: ${today}
 |------|-----|-----|--------|
 | \u2014 | \u2014 | \u2014 | \u0447\u0435\u0440\u043D\u043E\u0432\u0438\u043A |
 `;
-  return writeMapMarkdownDurable(content);
+  return writeMapMarkdownDurable(content, signal);
 }
 const MAP_BUILDER_SYSTEM_APPEND = `
 
@@ -16766,75 +16924,17 @@ const MAP_BUILDER_SYSTEM_APPEND = `
 
 1. \u0421\u043D\u0430\u0447\u0430\u043B\u0430 \`session_now\`, \u0437\u0430\u0442\u0435\u043C **\u0442\u043E\u043B\u044C\u043A\u043E** \`inspect_metadata\` \u043F\u043E \u043F\u043E\u043B\u043D\u044B\u043C \u0438\u043C\u0435\u043D\u0430\u043C (\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.*, \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0421\u0432\u0435\u0434\u0435\u043D\u0438\u0439.*, \u0421\u043F\u0440\u0430\u0432\u043E\u0447\u043D\u0438\u043A.*). **\u041D\u0435** \u0432\u044B\u0437\u044B\u0432\u0430\u0439 \`run_query\`, \u043F\u043E\u043A\u0430 \u043D\u0435 \u0437\u043D\u0430\u0435\u0448\u044C \u043F\u043E\u043B\u044F \u0438\u0437 inspect.
 2. \u0412 \`run_query\` **\u0437\u0430\u043F\u0440\u0435\u0449\u0435\u043D\u043E** \u043F\u043E\u043B\u0435 \`\u0418\u043C\u044F\` \u0443 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u043E\u0432 \u0438 \u0432\u0438\u0440\u0442\u0443\u0430\u043B\u044C\u043D\u044B\u0445 \u0442\u0430\u0431\u043B\u0438\u0446 \u2014 \u0442\u043E\u043B\u044C\u043A\u043E \u0440\u0435\u0430\u043B\u044C\u043D\u044B\u0435 \u0438\u0437\u043C\u0435\u0440\u0435\u043D\u0438\u044F/\u0440\u0435\u0441\u0443\u0440\u0441\u044B \u0438\u0437 inspect. \u042F\u0437\u044B\u043A \u0437\u0430\u043F\u0440\u043E\u0441\u043E\u0432 1\u0421: \u043A\u043B\u044E\u0447\u0435\u0432\u043E\u0435 \u0441\u043B\u043E\u0432\u043E **\`\u0418\u0417\`** (\u043A\u0438\u0440\u0438\u043B\u043B\u0438\u0446\u0430, \u0437\u0430\u0433\u043B\u0430\u0432\u043D\u044B\u0435), \u043D\u0435 \xAB\u0418\u0437\xBB. \u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430: \`\u0412\u042B\u0411\u0420\u0410\u0422\u042C \u041F\u0415\u0420\u0412\u042B\u0415 1 \u2026 \u0418\u0417 \u2026\`.
-3. \u041D\u0435 \u0442\u0440\u0430\u0442\u044C \u0448\u0430\u0433\u0438 \u043D\u0430 \u043F\u0435\u0440\u0435\u0431\u043E\u0440 \u043D\u0435\u0441\u0443\u0449\u0435\u0441\u0442\u0432\u0443\u044E\u0449\u0438\u0445 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u043E\u0432 \u0438\u0437 \u0442\u0435\u0441\u0442\u043E\u0432\u043E\u0439 \u043A\u043E\u043D\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u0438 \xAB\u0425\u0430\u0440\u043D\u0435\u0441\u0441\xBB (\u041F\u0440\u043E\u0434\u0430\u0436\u0438, \u0426\u0435\u043D\u044B\u041D\u043E\u043C\u0435\u043D\u043A\u043B\u0430\u0442\u0443\u0440\u044B) \u2014 \u044D\u0442\u043E \u0434\u0440\u0443\u0433\u0430\u044F \u0431\u0430\u0437\u0430.
+3. \u0420\u0435\u0448\u0430\u0439 \u043F\u043E \u043C\u0435\u0442\u0430\u0434\u0430\u043D\u043D\u044B\u043C \u0442\u0435\u043A\u0443\u0449\u0435\u0439 \u0431\u0430\u0437\u044B: \u0432\u044B\u0437\u043E\u0432\u0438 \`inspect_metadata\` \u0434\u043B\u044F \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u041D\u0430\u043A\u043E\u043F\u043B\u0435\u043D\u0438\u044F.\u041F\u0440\u043E\u0434\u0430\u0436\u0438 \u0438 \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0421\u0432\u0435\u0434\u0435\u043D\u0438\u0439.\u0426\u0435\u043D\u044B\u041D\u043E\u043C\u0435\u043D\u043A\u043B\u0430\u0442\u0443\u0440\u044B. \u0415\u0441\u043B\u0438 \u043E\u0431\u044A\u0435\u043A\u0442 \u0435\u0441\u0442\u044C \u0432 \u044D\u0442\u043E\u0439 \u0431\u0430\u0437\u0435, \u0432\u043A\u043B\u044E\u0447\u0438 \u0435\u0433\u043E \u0432 \u043A\u0430\u0440\u0442\u0443. \u041D\u0435 \u0441\u0447\u0438\u0442\u0430\u0439 \u044D\u0442\u0438 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u044B \u0447\u0443\u0436\u043E\u0439 \u0431\u0430\u0437\u043E\u0439.
 4. **\u041E\u0431\u044F\u0437\u0430\u0442\u0435\u043B\u044C\u043D\u043E** \u0437\u0430\u0432\u0435\u0440\u0448\u0438 \`fs_write\` path \`data/map.md\` (\u043F\u043E\u043B\u043D\u044B\u0439 Markdown). \u041D\u0435 \u0437\u0430\u043A\u0430\u043D\u0447\u0438\u0432\u0430\u0439 \u0442\u0435\u043A\u0441\u0442\u043E\u043C \u0431\u0435\u0437 \u0437\u0430\u043F\u0438\u0441\u0438 \u0444\u0430\u0439\u043B\u0430.
 5. \u0415\u0441\u043B\u0438 \u0448\u0430\u0433\u043E\u0432 \u043C\u0430\u043B\u043E \u2014 \u0437\u0430\u043F\u0438\u0448\u0438 \u043A\u0430\u0440\u0442\u0443 \u0441 \u0447\u0430\u0441\u0442\u044C\u044E \u043E\u0431\u044A\u0435\u043A\u0442\u043E\u0432 (\`used: no\` \u0434\u043B\u044F \u043D\u0435\u043F\u0440\u043E\u0432\u0435\u0440\u0435\u043D\u043D\u044B\u0445), \u043D\u043E **\u0444\u0430\u0439\u043B \u0434\u043E\u043B\u0436\u0435\u043D \u0431\u044B\u0442\u044C \u0437\u0430\u043F\u0438\u0441\u0430\u043D**.`;
-async function persistConfigMapAfterBuild(cfgName, sessionResult, opts) {
-  opts = opts || {};
-  if (typeof opts.onToolEvent === "function") opts.onToolEvent({ phase: "start", name: "fs_write", id: "map-persist" });
-  if (isUnfLikeConfiguration(cfgName)) {
-    const built = await buildUnfVerifiedMap(sessionResult || {});
-    if (typeof opts.onToolEvent === "function") opts.onToolEvent({
-      phase: "end",
-      name: "fs_write",
-      id: "map-persist",
-      ok: !!(built && built.out && built.out.ok),
-      error: built && built.out ? built.out.error : void 0
-    });
-    return built;
-  }
-  const out = await writeFallbackConfigMap(sessionResult || {});
-  if (typeof opts.onToolEvent === "function") opts.onToolEvent({
-    phase: "end",
-    name: "fs_write",
-    id: "map-persist",
-    ok: !!(out && out.ok),
-    error: out ? out.error : void 0
-  });
-  return { out };
-}
 async function runMapBuilderSubagent(opts = {}) {
   var _a;
-  const skill = await invoke1cTool("fs_read", { path: "skills/config-map.md" }, { soft: true });
-  const session = await invoke1cTool("session_now", {}, { soft: true, retries: 1 });
+  const signal = opts.signal;
+  const checkMap = () => raceAbort(ensureConfigMap({ force: true }), signal);
+  const skill = await invokeMapTool("fs_read", { path: "skills/config-map.md" }, signal);
+  const session = await invokeMapTool("session_now", {}, signal);
   const cfgName = session.ok ? session.result.configurationName : "";
   const cfgSyn = session.ok ? session.result.configurationSynonym : "";
-  const sessionResult = session.ok ? session.result : {};
-  if (isUnfLikeConfiguration(cfgName)) {
-    try {
-      if (typeof opts.onToolEvent === "function") opts.onToolEvent({ phase: "start", name: "inspect_metadata", id: "map-unf-verified" });
-      const built = await buildUnfVerifiedMap(sessionResult);
-      if (typeof opts.onToolEvent === "function") opts.onToolEvent({
-        phase: "end",
-        name: "inspect_metadata",
-        id: "map-unf-verified",
-        ok: !!(built && built.out && built.out.ok),
-        error: built && built.out ? built.out.error : void 0
-      });
-      invalidateConfigMapCache();
-      const checkUnf = await ensureConfigMap({ force: true });
-      if (checkUnf.status === "ok") {
-        return {
-          ok: true,
-          result: {
-            summary: "\u041A\u0430\u0440\u0442\u0430 \u0423\u041D\u0424 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0430 (\u043F\u0440\u043E\u0432\u0435\u0440\u0435\u043D\u043E \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u043E\u0432 used:yes \u2014 " + built.verifiedCount + ").",
-            mapStatus: checkUnf.status,
-            mapMessage: checkUnf.message,
-            fallbackMap: false,
-            verifiedCount: built.verifiedCount
-          }
-        };
-      }
-    } catch (eUnf) {
-      if (typeof opts.onToolEvent === "function") opts.onToolEvent({
-        phase: "end",
-        name: "inspect_metadata",
-        id: "map-unf-verified",
-        ok: false,
-        error: String(eUnf && eUnf.message ? eUnf.message : eUnf)
-      });
-    }
-  }
   let system = skill.ok ? skill.result.content : "\u041F\u043E\u0441\u0442\u0440\u043E\u0439 data/map.md \u0434\u043B\u044F \u043A\u043E\u043D\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u0438 1\u0421.";
   system += `
 
@@ -16852,6 +16952,34 @@ configurationSynonym: ${cfgSyn}
   }
   const userTask = opts.task || "\u041F\u043E\u0441\u0442\u0440\u043E\u0439 data/map.md \u0434\u043B\u044F \u0442\u0435\u043A\u0443\u0449\u0435\u0439 \u043A\u043E\u043D\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u0438: frontmatter \u0438\u0437 session_now, ## Topics, ## Objects (used yes/no), ## Flows. \u0421\u043D\u0430\u0447\u0430\u043B\u0430 inspect_metadata, \u043F\u043E\u0442\u043E\u043C run_query \u041F\u0415\u0420\u0412\u042B\u0415 1, \u0432 \u043A\u043E\u043D\u0446\u0435 fs_write \u043F\u043E\u043B\u043D\u043E\u0433\u043E \u0444\u0430\u0439\u043B\u0430.";
   try {
+    if (isUnfLikeConfiguration(cfgName) || await shouldBuildVerifiedMapFromCurrentBase(signal)) {
+      if (typeof opts.onToolEvent === "function") {
+        opts.onToolEvent({ phase: "start", name: "inspect_metadata", id: "map-unf-verified" });
+      }
+      const built = await buildUnfVerifiedMap(session.ok ? session.result : {}, signal);
+      if (typeof opts.onToolEvent === "function") {
+        opts.onToolEvent({
+          phase: "done",
+          name: "fs_write",
+          id: "map-unf-verified",
+          ok: !!(built.out && built.out.ok),
+          result: { verifiedCount: built.verifiedCount }
+        });
+      }
+      invalidateConfigMapCache();
+      const verifiedCheck = await checkMap();
+      if (verifiedCheck.status === "ok") {
+        return {
+          ok: true,
+          result: {
+            summary: `\u041A\u0430\u0440\u0442\u0430 \u0423\u041D\u0424 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0430 (\u043F\u0440\u043E\u0432\u0435\u0440\u0435\u043D\u043E \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u043E\u0432 used:yes \u2014 ${built.verifiedCount}).`,
+            mapStatus: verifiedCheck.status,
+            mapMessage: verifiedCheck.message,
+            fallbackMap: false
+          }
+        };
+      }
+    }
     let turn = await runAgentTurn({
       messages: [{ role: "system", content: system }, { role: "user", content: userTask }],
       tools: MAP_BUILDER_TOOLS,
@@ -16861,7 +16989,7 @@ configurationSynonym: ${cfgSyn}
       onToolEvent: opts.onToolEvent
     });
     invalidateConfigMapCache();
-    let check = await ensureConfigMap({ force: true });
+    let check = await checkMap();
     if (check.status !== "ok") {
       turn = await runAgentTurn({
         messages: [
@@ -16880,18 +17008,22 @@ configurationSynonym: ${cfgSyn}
         onToolEvent: opts.onToolEvent
       });
       invalidateConfigMapCache();
-      check = await ensureConfigMap({ force: true });
+      check = await checkMap();
     }
     if (check.status !== "ok") {
-      await persistConfigMapAfterBuild(cfgName, sessionResult, opts);
+      if (await shouldBuildVerifiedMapFromCurrentBase(signal)) {
+        await buildUnfVerifiedMap(session.ok ? session.result : {}, signal);
+      } else {
+        await writeFallbackConfigMap(session.ok ? session.result : {}, signal);
+      }
       invalidateConfigMapCache();
-      check = await ensureConfigMap({ force: true });
-    } else if (isUnfLikeConfiguration(cfgName)) {
+      check = await checkMap();
+    } else if (await shouldBuildVerifiedMapFromCurrentBase(signal)) {
       const usedCount = countUsedObjectsInMapBody(((_a = check.map) == null ? void 0 : _a.body) || "");
       if (usedCount === 0) {
-        await buildUnfVerifiedMap(sessionResult);
+        await buildUnfVerifiedMap(session.ok ? session.result : {}, signal);
         invalidateConfigMapCache();
-        check = await ensureConfigMap({ force: true });
+        check = await checkMap();
       }
     }
     const ok = check.status === "ok";
@@ -16906,10 +17038,15 @@ configurationSynonym: ${cfgSyn}
       error: ok ? void 0 : check.message || "\u041A\u0430\u0440\u0442\u0430 \u043F\u043E\u0441\u043B\u0435 \u0441\u0431\u043E\u0440\u043A\u0438 \u043D\u0435 \u043F\u0440\u043E\u0448\u043B\u0430 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0443"
     };
   } catch (e) {
+    if (signal && signal.aborted) throw createAbortError();
     try {
-      await persistConfigMapAfterBuild(cfgName, sessionResult, opts);
+      if (await shouldBuildVerifiedMapFromCurrentBase(signal)) {
+        await buildUnfVerifiedMap(session.ok ? session.result : {}, signal);
+      } else {
+        await writeFallbackConfigMap(session.ok ? session.result : {}, signal);
+      }
       invalidateConfigMapCache();
-      const check = await ensureConfigMap({ force: true });
+      const check = await checkMap();
       if (check.status === "ok") {
         return {
           ok: true,
@@ -16922,6 +17059,7 @@ configurationSynonym: ${cfgSyn}
         };
       }
     } catch {
+      if (signal && signal.aborted) throw createAbortError();
     }
     return { ok: false, error: formatLlmClientError(e) };
   }
@@ -16950,8 +17088,8 @@ async function loadSessionJsonViaBridge(sessionId) {
   }
 }
 async function runHarnessAgentTurn(p) {
-  await kickWorkspaceConfigLoad();
-  const system = await ensureSystemPrompt();
+  await raceAbort(kickWorkspaceConfigLoad(), p.signal);
+  const system = await raceAbort(ensureSystemPrompt(), p.signal);
   const messages = [{ role: "system", content: system }, ...p.turnMessages];
   return runAgentTurn({
     messages,
@@ -16971,6 +17109,7 @@ const HarnessAgentApi = {
   updateGenerationSettings,
   needsFirstRunSetup,
   completeFirstRunSetup,
+  applyOnboardingConfig,
   materializeEmbeddedDiskIfNeeded,
   fetchLlmModels,
   LLM_PROVIDER_PRESETS,
@@ -17049,6 +17188,7 @@ let chatHistory = [];
 let messageCounter = 0;
 let currentSessionId = null;
 let currentAbortController = null;
+let composerTurnStartedAt = 0;
 let stagedFiles = [];
 let harnessHostResponseResolver = null;
 let openSessionMenuId = null;
@@ -17060,14 +17200,31 @@ function harnessBackendEnabled() {
 function harnessPostToHost(envelope) {
   const json = JSON.stringify(envelope);
   const cmdEl = document.getElementById("harness-1c-cmd");
-  const outEl = document.getElementById("harness-1c-outbound");
-  const sigEl = document.getElementById("harness-1c-signal");
   if (cmdEl) cmdEl.value = String(envelope && envelope.type ? envelope.type : "chat.completion");
-  if (outEl) outEl.value = json;
-  if (sigEl) {
-    try {
-      sigEl.click();
-    } catch (e) {
+  if (typeof window.harnessEnqueueBridgePacket === "function") {
+    window.harnessEnqueueBridgePacket(envelope);
+  } else {
+    const outEl = document.getElementById("harness-1c-outbound");
+    const sigEl = document.getElementById("harness-1c-signal");
+    if (outEl) {
+      let queue = [];
+      try {
+        const raw = outEl.value || "";
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          queue = Array.isArray(parsed) ? parsed : [parsed];
+        }
+      } catch (e) {
+        queue = [];
+      }
+      queue.push(envelope);
+      outEl.value = JSON.stringify(queue);
+    }
+    if (sigEl) {
+      try {
+        sigEl.click();
+      } catch (e) {
+      }
     }
   }
   const bridge = document.getElementById("harness-1c-bridge");
@@ -17301,6 +17458,7 @@ const onboardingState = {
   step: 1,
   workspacePath: "",
   provider: "gptunnel",
+  apiBase: "",
   apiKey: "",
   model: "qwen3.8-flash",
   models: []
@@ -17378,7 +17536,11 @@ function renderOnboardingStep() {
                         <option value="custom">\u0421\u0432\u043E\u0439 OpenAI-compatible</option>
                     </select>
                     <p class="small text-muted mb-2" id="onboardingProviderHint">GPTunnel: <a href="${gptRef}" target="_blank" rel="noopener">\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F</a>, API-\u043A\u043B\u044E\u0447 \u2014 \u0432\u043A\u043B\u0430\u0434\u043A\u0430 API \u0432 \u043A\u0430\u0431\u0438\u043D\u0435\u0442\u0435 (<a href="${gptDocs}" target="_blank" rel="noopener">docs.gptunnel.ru</a>).</p>
-                    <input type="url" class="form-control form-control-sm mb-2" id="onboardingCustomBase" placeholder="https://\u2026/v1" hidden>
+                    <div id="onboardingCustomBaseRow" class="mb-2" hidden>
+                        <label class="form-label small mb-1" for="onboardingCustomBase">\u0411\u0430\u0437\u043E\u0432\u044B\u0439 URL API</label>
+                        <input type="text" class="form-control form-control-sm" id="onboardingCustomBase" autocomplete="off" placeholder="http://host:port/v1">
+                        <p class="small text-danger mb-0 mt-1" id="onboardingCustomBaseStatus"></p>
+                    </div>
                     <div class="kb-onboarding-actions">
                         <button type="button" class="btn btn-outline-secondary btn-sm" data-onboarding="back">\u041D\u0430\u0437\u0430\u0434</button>
                         <button type="button" class="btn btn-primary btn-sm" data-onboarding="provider-next">\u0414\u0430\u043B\u0435\u0435</button>
@@ -17409,7 +17571,47 @@ function renderOnboardingStep() {
             `;
   void onboardingHydrateStepUi();
 }
+function onboardingApiBase() {
+  if (onboardingState.provider === "gptunnel") return window.HarnessAgent.applyProviderPreset("gptunnel").apiBase;
+  return String(onboardingState.apiBase || "").trim();
+}
+function syncOnboardingProviderUi() {
+  const providerSel = document.getElementById("onboardingProvider");
+  if (providerSel) onboardingState.provider = providerSel.value || "gptunnel";
+  const custom = onboardingState.provider !== "gptunnel";
+  const row = document.getElementById("onboardingCustomBaseRow");
+  if (row) row.hidden = !custom;
+  const ref = document.getElementById("onboardingReferral");
+  if (ref) ref.hidden = custom;
+  const ph = document.getElementById("onboardingProviderHint");
+  if (ph) ph.hidden = custom;
+}
+function wireOnboardingProviderUi() {
+  const providerSel = document.getElementById("onboardingProvider");
+  if (!providerSel) return;
+  providerSel.value = onboardingState.provider;
+  const baseInput = document.getElementById("onboardingCustomBase");
+  if (baseInput) {
+    baseInput.value = onboardingState.apiBase || "";
+    const remember = () => {
+      const next = baseInput.value.trim();
+      if (next !== onboardingState.apiBase) onboardingState.models = [];
+      onboardingState.apiBase = next;
+    };
+    baseInput.addEventListener("input", remember);
+    baseInput.addEventListener("change", remember);
+    baseInput.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.keyCode !== 13) return;
+      event.preventDefault();
+      const next = document.querySelector('[data-onboarding="provider-next"]');
+      if (next) next.click();
+    });
+  }
+  providerSel.addEventListener("change", syncOnboardingProviderUi);
+  syncOnboardingProviderUi();
+}
 async function onboardingHydrateStepUi() {
+  wireOnboardingProviderUi();
   const info = await onboardingEnsureWorkspaceInfo();
   const hint = document.getElementById("onboardingWorkspaceHint");
   const pathInput = document.getElementById("onboardingWorkspacePath");
@@ -17419,24 +17621,6 @@ async function onboardingHydrateStepUi() {
   if (pathInput && !onboardingState.workspacePath) {
     onboardingState.workspacePath = info.defaultRoot || info.root;
     pathInput.value = onboardingState.workspacePath;
-  }
-  const providerSel = document.getElementById("onboardingProvider");
-  if (providerSel) {
-    providerSel.value = onboardingState.provider;
-    providerSel.addEventListener("change", () => {
-      onboardingState.provider = providerSel.value;
-      const custom = document.getElementById("onboardingCustomBase");
-      const preset = window.HarnessAgent.applyProviderPreset(onboardingState.provider);
-      if (custom) {
-        custom.hidden = onboardingState.provider === "gptunnel";
-        if (!custom.hidden && preset.apiBase) custom.value = preset.apiBase;
-      }
-      const ref = document.getElementById("onboardingReferral");
-      if (ref) ref.hidden = onboardingState.provider !== "gptunnel";
-      const ph = document.getElementById("onboardingProviderHint");
-      if (ph) ph.hidden = onboardingState.provider !== "gptunnel";
-    });
-    providerSel.dispatchEvent(new Event("change"));
   }
   const keyInput = document.getElementById("onboardingApiKey");
   if (keyInput && onboardingState.apiKey) keyInput.value = onboardingState.apiKey;
@@ -17454,14 +17638,21 @@ async function onboardingHydrateStepUi() {
     } else {
       modelSelect.innerHTML = '<option value="">\u2014 \u043E\u0431\u043D\u043E\u0432\u0438\u0442\u0435 \u0441\u043F\u0438\u0441\u043E\u043A \u2014</option>';
     }
+    modelSelect.addEventListener("change", () => {
+      if (!modelSelect.value) return;
+      onboardingState.model = modelSelect.value;
+      if (modelManual) modelManual.value = modelSelect.value;
+    });
   }
 }
 async function onboardingLoadModels() {
   var _a;
   const status = document.getElementById("onboardingModelStatus");
-  const preset = window.HarnessAgent.applyProviderPreset(onboardingState.provider);
-  const customBase = document.getElementById("onboardingCustomBase");
-  const apiBase = onboardingState.provider === "custom" ? (customBase == null ? void 0 : customBase.value.trim()) || "" : preset.apiBase;
+  const apiBase = onboardingApiBase();
+  if (!apiBase) {
+    if (status) status.textContent = "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0443\u043A\u0430\u0436\u0438\u0442\u0435 \u0431\u0430\u0437\u043E\u0432\u044B\u0439 URL API.";
+    return;
+  }
   const key = ((_a = document.getElementById("onboardingApiKey")) == null ? void 0 : _a.value.trim()) || onboardingState.apiKey;
   if (!key) {
     if (status) status.textContent = "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0432\u0432\u0435\u0434\u0438\u0442\u0435 API-\u043A\u043B\u044E\u0447.";
@@ -17486,6 +17677,8 @@ async function onboardingLoadModels() {
     if (preferred) {
       onboardingState.model = preferred;
       sel.value = preferred;
+      const manual = document.getElementById("onboardingModelManual");
+      if (manual) manual.value = preferred;
     }
   }
 }
@@ -17499,8 +17692,7 @@ async function maybeStartOnboarding() {
 async function finishOnboarding() {
   var _a, _b, _c, _d, _e;
   const preset = window.HarnessAgent.applyProviderPreset(onboardingState.provider);
-  const customBase = document.getElementById("onboardingCustomBase");
-  const apiBase = onboardingState.provider === "custom" ? (customBase == null ? void 0 : customBase.value.trim()) || "" : preset.apiBase;
+  const apiBase = onboardingApiBase();
   const catalog = providerUsesModelCatalog(onboardingState.provider);
   const model = catalog ? ((_a = document.getElementById("onboardingModelSelect")) == null ? void 0 : _a.value) || onboardingState.model || preset.defaultModel : ((_b = document.getElementById("onboardingModelManual")) == null ? void 0 : _b.value.trim()) || ((_c = document.getElementById("onboardingModelSelect")) == null ? void 0 : _c.value) || onboardingState.model || preset.defaultModel;
   if (catalog && !model) {
@@ -17554,6 +17746,17 @@ function handleOnboardingClick(event) {
   if (action === "provider-next") {
     const providerSel = document.getElementById("onboardingProvider");
     onboardingState.provider = (providerSel == null ? void 0 : providerSel.value) || "gptunnel";
+    if (onboardingState.provider !== "gptunnel") {
+      const baseInput = document.getElementById("onboardingCustomBase");
+      if (baseInput) onboardingState.apiBase = baseInput.value.trim();
+      if (!onboardingState.apiBase) {
+        syncOnboardingProviderUi();
+        const st = document.getElementById("onboardingCustomBaseStatus");
+        if (st) st.textContent = "\u0423\u043A\u0430\u0436\u0438\u0442\u0435 \u0431\u0430\u0437\u043E\u0432\u044B\u0439 URL API.";
+        if (baseInput) baseInput.focus();
+        return;
+      }
+    }
     onboardingState.step = 3;
     renderOnboardingStep();
     return;
@@ -17804,6 +18007,7 @@ function seedDemoSessionsIfNeeded() {
 function openSessionSilently(sessionId) {
   try {
     const historyJson = localStorage.getItem(`${SESSION_DATA_PREFIX}${sessionId}`);
+    if (currentAbortController) currentAbortController.abort();
     chatHistory = JSON.parse(historyJson) || [];
     messageCounter = chatHistory.length;
     currentSessionId = sessionId;
@@ -17903,17 +18107,30 @@ function refreshChartsInChat() {
 function setupEventListeners() {
   var _a;
   window.__harnessBootOk = true;
-  let sendActivateLock = false;
+  // One press reaches us several times: mousedown, click, inline handlers and the 1C "send" inject.
+  let lastComposerActivation = 0;
+  window.__harnessActivateComposer = function() {
+    const now = Date.now();
+    if (now - lastComposerActivation < 700) return;
+    if (currentAbortController) {
+      lastComposerActivation = now;
+      if (now - composerTurnStartedAt < 700) return;
+      handleStopGeneration();
+      return;
+    }
+    if (elements.sendButton.classList.contains("is-stop")) {
+      lastComposerActivation = now;
+      finishComposerTurn();
+      return;
+    }
+    const hasPayload = (elements.chatInput.value || "").trim().length > 0 || stagedFiles.length > 0;
+    if (!hasPayload) return;
+    lastComposerActivation = now;
+    window.__harnessSendFromComposer();
+  };
   const activateSend = (event) => {
     if (event && event.button != null && event.button !== 0) return;
-    if (sendActivateLock) return;
-    sendActivateLock = true;
-    setTimeout(() => {
-      sendActivateLock = false;
-    }, 400);
-    if (currentAbortController) handleStopGeneration();
-    else if (typeof window.__harnessSendFromComposer === "function") window.__harnessSendFromComposer();
-    else handleSendPrompt();
+    window.__harnessActivateComposer();
   };
   elements.sendButton.addEventListener("mousedown", activateSend);
   elements.sendButton.addEventListener("click", activateSend);
@@ -18060,7 +18277,7 @@ function setupEventListeners() {
       if (!row) return;
       const sessionId = row.dataset.sessionId;
       const action = actionBtn.dataset.sessionAction;
-      if (action === "rename") handleRenameSession(sessionId);
+      if (action === "rename") void handleRenameSession(sessionId);
       else if (action === "delete") void handleDeleteSession(sessionId);
       return;
     }
@@ -18085,7 +18302,7 @@ function setupEventListeners() {
     const openBtn = event.target.closest(".kb-sess-btn");
     if (openBtn) {
       const row = openBtn.closest("[data-session-id]");
-      if (row) handleLoadSession(row.dataset.sessionId);
+      if (row) void handleLoadSession(row.dataset.sessionId);
     }
   });
   document.addEventListener("click", (event) => {
@@ -18237,11 +18454,10 @@ function clearStagedFiles() {
 }
 async function handleSendPrompt1C(promptText, fullUserContent) {
   var _a, _b;
-  setSendButtonMode("stop");
-  elements.chatInput.disabled = true;
-  if (currentAbortController) currentAbortController.abort();
-  currentAbortController = new AbortController();
+  const controller = beginComposerTurn();
   const userMessage = { role: "user", content: fullUserContent, id: `msg-${messageCounter++}` };
+  const modelMessage = { role: "model", content: "", id: `msg-${messageCounter++}` };
+  try {
   chatHistory.push(userMessage);
   persistCurrentSession();
   renderChatHistory();
@@ -18249,7 +18465,6 @@ async function handleSendPrompt1C(promptText, fullUserContent) {
   autoResizeTextarea(elements.chatInput);
   clearStagedFiles();
   showLoading(true, "1\u0421\u2026");
-  const modelMessage = { role: "model", content: "", id: `msg-${messageCounter++}` };
   chatHistory.push(modelMessage);
   renderChatHistory();
   const envelope = {
@@ -18260,9 +18475,8 @@ async function handleSendPrompt1C(promptText, fullUserContent) {
     }))
   };
   harnessPostToHost(envelope);
-  try {
-    const hostData = await waitHarnessHostResponse(12e3);
-    if (currentAbortController == null ? void 0 : currentAbortController.signal.aborted) throw new DOMException("Aborted", "AbortError");
+    const hostData = await waitComposerTurn(waitHarnessHostResponse(12e3), controller);
+    if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError");
     if (hostData && (hostData.content || hostData.text)) {
       modelMessage.content = hostData.content || hostData.text;
     } else if (hostData && hostData.error) {
@@ -18291,13 +18505,11 @@ async function handleSendPrompt1C(promptText, fullUserContent) {
     }
     renderChatHistory();
   } finally {
-    updateModelBubbleContent(modelMessage.id, modelMessage.content, false);
-    resetButtonToSendState();
-    showLoading(false);
-    elements.chatInput.disabled = false;
-    currentAbortController = null;
-    updateSendButtonState();
-    elements.chatInput.focus();
+    try {
+      updateModelBubbleContent(modelMessage.id, modelMessage.content, false);
+    } finally {
+      finishComposerTurn(controller);
+    }
   }
 }
 function chatHistoryToOpenAiTurn(excludeLastAssistant) {
@@ -18307,40 +18519,142 @@ function chatHistoryToOpenAiTurn(excludeLastAssistant) {
     content: m.content || ""
   })).filter((m) => m.role === "user" || m.role === "assistant");
 }
-async function handleSendPromptAgent(promptText, fullUserContent) {
-  var _a, _b;
-  setSendButtonMode("stop");
-  elements.chatInput.disabled = true;
+function createTurnAbortController() {
+  if (typeof AbortController === "function") return new AbortController();
+  const listeners = [];
+  const signal = {
+    aborted: false,
+    addEventListener(type, fn) {
+      if (type === "abort") listeners.push(fn);
+    },
+    removeEventListener(type, fn) {
+      const i = listeners.indexOf(fn);
+      if (i >= 0) listeners.splice(i, 1);
+    }
+  };
+  return {
+    signal,
+    abort() {
+      if (signal.aborted) return;
+      signal.aborted = true;
+      listeners.slice().forEach((fn) => fn());
+    }
+  };
+}
+// Every busy flow (chat turn, map build) enters through beginComposerTurn and leaves through finishComposerTurn.
+function beginComposerTurn() {
   if (currentAbortController) currentAbortController.abort();
-  currentAbortController = new AbortController();
-  const userMessage = { role: "user", content: fullUserContent, id: `msg-${messageCounter++}` };
-  chatHistory.push(userMessage);
-  persistCurrentSession();
-  renderChatHistory();
-  elements.chatInput.value = "";
-  autoResizeTextarea(elements.chatInput);
-  clearStagedFiles();
-  showLoading(true, "\u0410\u0433\u0435\u043D\u0442\u2026");
-  const modelMessage = { role: "model", content: "", id: `msg-${messageCounter++}` };
-  chatHistory.push(modelMessage);
-  renderChatHistory();
-  const toolNotes = [];
+  const controller = createTurnAbortController();
+  currentAbortController = controller;
+  composerTurnStartedAt = Date.now();
+  setSendButtonMode("stop");
+  elements.sendButton.disabled = false;
+  elements.chatInput.disabled = true;
+  syncMapOfferButtons();
+  return controller;
+}
+function syncMapOfferButtons() {
+  const buttons = elements.chatContainer.querySelectorAll("[data-harness-action]");
+  for (let i = 0; i < buttons.length; i++) buttons[i].disabled = !!currentAbortController;
+}
+function waitComposerTurn(promise, controller) {
+  const signal = controller.signal;
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      const err = new Error("Aborted");
+      err.name = "AbortError";
+      reject(err);
+    };
+    if (signal.aborted) {
+      Promise.resolve(promise).catch(() => {});
+      onAbort();
+      return;
+    }
+    signal.addEventListener("abort", onAbort);
+    Promise.resolve(promise).then((value) => {
+      signal.removeEventListener("abort", onAbort);
+      resolve(value);
+    }, (err) => {
+      signal.removeEventListener("abort", onAbort);
+      reject(err);
+    });
+  });
+}
+function finishComposerTurn(controller) {
+  if (controller && currentAbortController && currentAbortController !== controller) return;
+  currentAbortController = null;
+  const steps = [
+    () => resetButtonToSendState(),
+    () => {
+      if (elements.headerStatus && elements.headerStatus.querySelector(".kb-status-spinner")) paintHeaderStatus("", "", false);
+    },
+    () => {
+      elements.chatInput.disabled = !!onboardingActive;
+    },
+    () => updateSendButtonState(),
+    () => syncMapOfferButtons(),
+    () => {
+      if (!onboardingActive) elements.chatInput.focus();
+    }
+  ];
+  for (const step of steps) {
+    try {
+      step();
+    } catch (e) {
+      if (window.console) console.error(e);
+    }
+  }
+}
+function renderChatHistorySafe() {
   try {
+    renderChatHistory();
+  } catch (e) {
+    if (window.console) console.error(e);
+  }
+}
+function persistCurrentSessionSafe() {
+  try {
+    persistCurrentSession();
+  } catch (e) {
+    if (window.console) console.error(e);
+  }
+}
+async function handleSendPromptAgent(promptText, fullUserContent) {
+  const controller = beginComposerTurn();
+  const history = chatHistory;
+  const userMessage = { role: "user", content: fullUserContent, id: nextMessageId() };
+  history.push(userMessage);
+  const modelMessage = { role: "model", content: "", id: nextMessageId() };
+  try {
+    persistCurrentSessionSafe();
+    renderChatHistory();
+    elements.chatInput.value = "";
+    autoResizeTextarea(elements.chatInput);
+    clearStagedFiles();
+    showLoading(true, "\u0410\u0433\u0435\u043D\u0442\u2026");
+    history.push(modelMessage);
+    renderChatHistory();
+    const toolNotes = [];
     const temperature = parseFloat(elements.temperature.value);
-    const result = await window.HarnessAgent.runHarnessAgentTurn({
+    const result = await waitComposerTurn(window.HarnessAgent.runHarnessAgentTurn({
       turnMessages: chatHistoryToOpenAiTurn(true),
-      signal: currentAbortController.signal,
+      signal: controller.signal,
       temperature: Number.isFinite(temperature) ? temperature : 0.4,
       onToolEvent(ev) {
+        if (controller.signal.aborted || currentAbortController !== controller) return;
         if (ev.phase === "start") showLoading(true, `1\u0421: ${ev.name}\u2026`);
         if (ev.phase === "end" && ev.ok === false && ev.error) {
           toolNotes.push(`**${ev.name}:** ${ev.error}`);
         }
       }
-    });
-    if (currentAbortController == null ? void 0 : currentAbortController.signal.aborted) throw new DOMException("Aborted", "AbortError");
-    let content = result.content || "_(\u043F\u0443\u0441\u0442\u043E\u0439 \u043E\u0442\u0432\u0435\u0442)_";
-    if (toolNotes.length && /^(error|ошибка)\.?$/i.test(content.trim())) {
+    }), controller);
+    if (controller.signal.aborted) {
+      const aborted = new Error("Aborted");
+      aborted.name = "AbortError";
+      throw aborted;
+    }
+    let content = String(result.content || "").trim() ? String(result.content) : "_(\u043F\u0443\u0441\u0442\u043E\u0439 \u043E\u0442\u0432\u0435\u0442)_";
+    if (toolNotes.length && /^(error|\u043E\u0448\u0438\u0431\u043A\u0430)\.?$/i.test(content.trim())) {
       content = toolNotes.join("\n\n");
     }
     if (result.masked && result.masked.length) {
@@ -18356,52 +18670,57 @@ _\u041F\u0435\u0440\u0435\u0434 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u043E
 <figure class="h-chart-wrap">${title}<canvas class="h-chart" data-harness-chart='${payload}'></canvas></figure>`;
     }
     modelMessage.content = content;
-    showStatus("\u041E\u0442\u0432\u0435\u0442 \u043F\u043E\u043B\u0443\u0447\u0435\u043D.", "success");
-    persistCurrentSession();
+    if (chatHistory === history) {
+      showStatus("\u041E\u0442\u0432\u0435\u0442 \u043F\u043E\u043B\u0443\u0447\u0435\u043D.", "success");
+      persistCurrentSessionSafe();
+    }
   } catch (error) {
-    if (error.name === "AbortError") {
+    const err = error || {};
+    if (err.name === "AbortError" || controller.signal.aborted) {
       showStatus("\u0417\u0430\u043F\u0440\u043E\u0441 \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D.", "info");
-      if (((_b = (_a = chatHistory[chatHistory.length - 1]) == null ? void 0 : _a.content) == null ? void 0 : _b.length) < 15) chatHistory.pop();
-      chatHistory.pop();
-    } else {
-      showStatus(`\u041E\u0448\u0438\u0431\u043A\u0430: ${error.message}`, "danger");
-      if (chatHistory.length && chatHistory[chatHistory.length - 1] === modelMessage) {
-        modelMessage.content = `\u041E\u0448\u0438\u0431\u043A\u0430: ${error.message || "\u0437\u0430\u043F\u0440\u043E\u0441 \u043A \u043C\u043E\u0434\u0435\u043B\u0438 \u043D\u0435 \u0432\u044B\u043F\u043E\u043B\u043D\u0435\u043D"}`;
-      } else {
-        chatHistory.pop();
-        chatHistory.pop();
+      const mi = history.indexOf(modelMessage);
+      if (mi >= 0) history.splice(mi, 1);
+      const ui = history.indexOf(userMessage);
+      if (ui >= 0) history.splice(ui, 1);
+      if (chatHistory === history) {
         elements.chatInput.value = promptText;
         autoResizeTextarea(elements.chatInput);
+        if (history.length) persistCurrentSessionSafe();
+        else if (currentSessionId) localStorage.removeItem(`${SESSION_DATA_PREFIX}${currentSessionId}`);
+        renderChatHistory();
       }
-      persistCurrentSession();
+    } else if (chatHistory === history) {
+      showStatus(`\u041E\u0448\u0438\u0431\u043A\u0430: ${err.message}`, "danger");
+      if (history.indexOf(modelMessage) < 0) history.push(modelMessage);
+      modelMessage.content = `\u041E\u0448\u0438\u0431\u043A\u0430: ${err.message || "\u0437\u0430\u043F\u0440\u043E\u0441 \u043A \u043C\u043E\u0434\u0435\u043B\u0438 \u043D\u0435 \u0432\u044B\u043F\u043E\u043B\u043D\u0435\u043D"}`;
+      persistCurrentSessionSafe();
+      renderChatHistory();
     }
-    renderChatHistory();
   } finally {
-    updateModelBubbleContent(modelMessage.id, modelMessage.content, false);
-    resetButtonToSendState();
-    showLoading(false);
-    elements.chatInput.disabled = false;
-    currentAbortController = null;
-    updateSendButtonState();
-    elements.chatInput.focus();
+    if (chatHistory === history && history.indexOf(modelMessage) >= 0) {
+      try {
+        updateModelBubbleContent(modelMessage.id, modelMessage.content, false);
+        scrollToBottom();
+      } catch (e) {
+        if (window.console) console.error(e);
+      }
+    }
+    finishComposerTurn(controller);
   }
 }
 async function handleSendPrompt() {
   var _a;
-  setSendButtonMode("stop");
-  elements.chatInput.disabled = true;
+  if (currentAbortController || onboardingActive) return;
   let promptText = elements.chatInput.value.trim();
   if (!promptText && stagedFiles.length === 0) {
     showStatus("\u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u043D\u0435 \u043C\u043E\u0436\u0435\u0442 \u0431\u044B\u0442\u044C \u043F\u0443\u0441\u0442\u044B\u043C.", "warning");
-    resetButtonToSendState();
-    elements.chatInput.disabled = false;
+    finishComposerTurn();
     return;
   }
   const filesWithError = stagedFiles.filter((f) => f.error);
   if (filesWithError.length > 0) {
     showStatus(`\u041E\u0448\u0438\u0431\u043A\u0430 \u0447\u0442\u0435\u043D\u0438\u044F \u0444\u0430\u0439\u043B\u043E\u0432: ${filesWithError.map((f) => f.name).join(", ")}`, "danger");
-    resetButtonToSendState();
-    elements.chatInput.disabled = false;
+    finishComposerTurn();
     return;
   }
   let fileInfoForPrompt = "";
@@ -18428,20 +18747,36 @@ ${fileData.content}
     fileInfoForPrompt += "\nUser Message:\n";
   }
   const fullUserContent = fileInfoForPrompt + promptText;
-  if ((_a = window.HarnessAgent) == null ? void 0 : _a.runHarnessAgentTurn) {
-    await handleSendPromptAgent(promptText, fullUserContent);
-    return;
-  }
-  if (harnessBackendEnabled()) {
-    await handleSendPrompt1C(promptText, fullUserContent);
+  const agentReady = (_a = window.HarnessAgent) == null ? void 0 : _a.runHarnessAgentTurn;
+  if (agentReady || harnessBackendEnabled()) {
+    const turn = agentReady ? handleSendPromptAgent(promptText, fullUserContent) : handleSendPrompt1C(promptText, fullUserContent);
+    const controller = currentAbortController;
+    try {
+      await turn;
+    } catch (e) {
+      if (window.console) console.error(e);
+      if (controller && currentAbortController === controller) finishComposerTurn(controller);
+    }
     return;
   }
   showStatus("\u0410\u0433\u0435\u043D\u0442 \u043D\u0435 \u0437\u0430\u0433\u0440\u0443\u0436\u0435\u043D.", "danger");
-  resetButtonToSendState();
-  elements.chatInput.disabled = false;
+  finishComposerTurn();
 }
 function handleStopGeneration() {
-  if (currentAbortController) currentAbortController.abort();
+  const controller = currentAbortController;
+  if (!controller) {
+    finishComposerTurn();
+    return;
+  }
+  showLoading(true, "\u041E\u0441\u0442\u0430\u043D\u0430\u0432\u043B\u0438\u0432\u0430\u044E\u2026");
+  try {
+    controller.abort();
+  } catch (e) {
+    if (window.console) console.error(e);
+  }
+  setTimeout(() => {
+    if (currentAbortController === controller) finishComposerTurn(controller);
+  }, 1500);
 }
 function resetButtonToSendState() {
   setSendButtonMode("send");
@@ -18491,8 +18826,15 @@ async function offerMapBuildIfNeeded() {
   if (!harnessAgentMode() || typeof isReal1CBridge !== "function" || !isReal1CBridge()) return;
   if (!((_a = window.HarnessAgent) == null ? void 0 : _a.ensureConfigMap)) return;
   (_c = (_b = window.HarnessAgent).invalidateConfigMapCache) == null ? void 0 : _c.call(_b);
-  const mapState = await window.HarnessAgent.ensureConfigMap();
-  if (mapState.status === "ok") return;
+  const history = chatHistory;
+  let mapState;
+  try {
+    mapState = await window.HarnessAgent.ensureConfigMap();
+  } catch (e) {
+    if (window.console) console.error(e);
+    return;
+  }
+  if (mapState.status === "ok" || chatHistory !== history) return;
   const mapName = (_e = (_d = mapState.map) == null ? void 0 : _d.configuration) == null ? void 0 : _e.name;
   const reason = mapState.status === "mismatch" ? `\u041A\u0430\u0440\u0442\u0430 \u043E\u043F\u0438\u0441\u044B\u0432\u0430\u0435\u0442 **${mapName || "\u0434\u0440\u0443\u0433\u0443\u044E"}** \u043A\u043E\u043D\u0444\u0438\u0433\u0443\u0440\u0430\u0446\u0438\u044E, \u0432 \u0441\u0435\u0430\u043D\u0441\u0435 **${mapState.sessionConfiguration || "?"}**.` : "\u041D\u0435\u0442 \u0430\u043A\u0442\u0443\u0430\u043B\u044C\u043D\u043E\u0439 \u043A\u0430\u0440\u0442\u044B **data/map.md** (\u0444\u0430\u0439\u043B \u043E\u0442\u0441\u0443\u0442\u0441\u0442\u0432\u0443\u0435\u0442 \u0438\u043B\u0438 \u043F\u043E\u0432\u0440\u0435\u0436\u0434\u0451\u043D).";
   chatHistory.push({
@@ -18500,7 +18842,7 @@ async function offerMapBuildIfNeeded() {
     content: `${reason}
 
 \u041F\u043E\u0441\u0442\u0440\u043E\u0438\u0442\u044C \u043A\u0430\u0440\u0442\u0443 \u0434\u0430\u043D\u043D\u044B\u0445 \u0434\u043B\u044F \u0442\u0435\u043A\u0443\u0449\u0435\u0439 \u0431\u0430\u0437\u044B? \u0421\u0443\u0431\u0430\u0433\u0435\u043D\u0442 \u043F\u0440\u043E\u0439\u0434\u0451\u0442 \u043F\u043E \u043C\u0435\u0442\u0430\u0434\u0430\u043D\u043D\u044B\u043C \u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442 Markdown \u0432 \`data/map.md\`.`,
-    id: `msg-${messageCounter++}`,
+    id: nextMessageId(),
     harnessInteractive: { type: "mapBuild", phase: "offer" }
   });
   persistCurrentSession();
@@ -18508,44 +18850,65 @@ async function offerMapBuildIfNeeded() {
 }
 async function handleMapBuildYes() {
   var _a, _b, _c;
-  if (mapBuildRunning) return;
+  if (mapBuildRunning || onboardingActive || currentAbortController) return;
   const offer = findMapBuildOfferMessage();
   if (!offer || !((_a = window.HarnessAgent) == null ? void 0 : _a.runMapBuilderSubagent)) return;
+  const history = chatHistory;
   mapBuildRunning = true;
-  offer.harnessInteractive.phase = "building";
-  renderChatHistory();
-  elements.chatInput.disabled = true;
-  showLoading(true, "\u0421\u0431\u043E\u0440\u043A\u0430 \u043A\u0430\u0440\u0442\u044B\u2026");
+  const controller = beginComposerTurn();
+  let ok = false;
+  let reply = "";
   try {
-    const result = await window.HarnessAgent.runMapBuilderSubagent({
+    offer.harnessInteractive.phase = "building";
+    renderChatHistorySafe();
+    showLoading(true, "\u0421\u0431\u043E\u0440\u043A\u0430 \u043A\u0430\u0440\u0442\u044B\u2026");
+    const result = await waitComposerTurn(window.HarnessAgent.runMapBuilderSubagent({
+      signal: controller.signal,
       onToolEvent(ev) {
+        if (controller.signal.aborted || currentAbortController !== controller) return;
         if (ev.phase === "start" && ev.name) showLoading(true, `\u041A\u0430\u0440\u0442\u0430: ${ev.name}\u2026`);
       }
-    });
-    offer.harnessInteractive.phase = result.ok ? "done" : "failed";
-    const reply = result.ok ? ((_b = result.result) == null ? void 0 : _b.summary) || ((_c = result.result) == null ? void 0 : _c.mapMessage) || "\u041A\u0430\u0440\u0442\u0430 data/map.md \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0430." : `\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u0441\u0442\u0440\u043E\u0438\u0442\u044C \u043A\u0430\u0440\u0442\u0443: ${result.error || "\u043E\u0448\u0438\u0431\u043A\u0430"}`;
-    chatHistory.push({
-      role: "model",
-      content: reply,
-      id: `msg-${messageCounter++}`
-    });
-    persistCurrentSession();
-    renderChatHistory();
-    showStatus(result.ok ? "\u041A\u0430\u0440\u0442\u0430 data/map.md \u0433\u043E\u0442\u043E\u0432\u0430." : "\u041E\u0448\u0438\u0431\u043A\u0430 \u0441\u0431\u043E\u0440\u043A\u0438 \u043A\u0430\u0440\u0442\u044B.", result.ok ? "success" : "danger");
+    }), controller);
+    ok = !!(result && result.ok);
+    reply = ok ? ((_b = result.result) == null ? void 0 : _b.summary) || ((_c = result.result) == null ? void 0 : _c.mapMessage) || "\u041A\u0430\u0440\u0442\u0430 data/map.md \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0430." : `\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u0441\u0442\u0440\u043E\u0438\u0442\u044C \u043A\u0430\u0440\u0442\u0443: ${(result && result.error) || "\u043E\u0448\u0438\u0431\u043A\u0430"}`;
+  } catch (error) {
+    reply = `\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u0441\u0442\u0440\u043E\u0438\u0442\u044C \u043A\u0430\u0440\u0442\u0443: ${(error && error.message) || "\u043E\u0448\u0438\u0431\u043A\u0430"}`;
   } finally {
     mapBuildRunning = false;
-    showLoading(false);
-    elements.chatInput.disabled = false;
-    elements.chatInput.focus();
+    const stopped = controller.signal.aborted;
+    try {
+      if (stopped) {
+        offer.harnessInteractive.phase = "offer";
+      } else {
+        offer.harnessInteractive.phase = ok ? "done" : "failed";
+        history.push({
+          role: "model",
+          content: String(reply),
+          id: nextMessageId()
+        });
+      }
+      if (chatHistory === history) {
+        persistCurrentSessionSafe();
+        renderChatHistorySafe();
+        if (stopped) showStatus("\u0421\u0431\u043E\u0440\u043A\u0430 \u043A\u0430\u0440\u0442\u044B \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0430.", "info");
+        else showStatus(ok ? "\u041A\u0430\u0440\u0442\u0430 data/map.md \u0433\u043E\u0442\u043E\u0432\u0430." : "\u041E\u0448\u0438\u0431\u043A\u0430 \u0441\u0431\u043E\u0440\u043A\u0438 \u043A\u0430\u0440\u0442\u044B.", ok ? "success" : "danger");
+      }
+    } catch (e) {
+      if (window.console) console.error(e);
+    } finally {
+      finishComposerTurn(controller);
+    }
   }
 }
 function handleMapBuildNo() {
+  if (currentAbortController) return;
   const offer = findMapBuildOfferMessage();
   if (!offer) return;
   offer.harnessInteractive.phase = "declined";
   offer.content += "\n\n\u0425\u043E\u0440\u043E\u0448\u043E. \u041A\u0430\u0440\u0442\u0443 \u043C\u043E\u0436\u043D\u043E \u043F\u043E\u0441\u0442\u0440\u043E\u0438\u0442\u044C \u043F\u043E\u0437\u0436\u0435 \u0447\u0435\u0440\u0435\u0437 \xAB\u041D\u043E\u0432\u044B\u0439 \u0434\u0438\u0430\u043B\u043E\u0433\xBB \u0438\u043B\u0438 \u043F\u043E\u043F\u0440\u043E\u0441\u0438\u0432 \u043E\u0431\u043D\u043E\u0432\u0438\u0442\u044C `data/map.md`.";
-  persistCurrentSession();
-  renderChatHistory();
+  persistCurrentSessionSafe();
+  renderChatHistorySafe();
+  if (!currentAbortController) finishComposerTurn();
 }
 function createMessageElement(message) {
   var _a;
@@ -18563,6 +18926,7 @@ function createMessageElement(message) {
     if (((_a = message.harnessInteractive) == null ? void 0 : _a.type) === "mapBuild") {
       const actions = document.createElement("div");
       actions.className = "kb-map-build-actions";
+      if (message.harnessInteractive.phase === "building" && !mapBuildRunning) message.harnessInteractive.phase = "offer";
       const phase = message.harnessInteractive.phase;
       if (phase === "offer") {
         actions.innerHTML = '<button type="button" class="btn btn-primary btn-sm" data-harness-action="map-build-yes">\u0414\u0430</button><button type="button" class="btn btn-outline-secondary btn-sm" data-harness-action="map-build-no">\u041D\u0435\u0442</button>';
@@ -18599,15 +18963,30 @@ function renderChatHistory() {
   if (keepWizard) {
     elements.chatContainer.prepend(keepWizard);
   }
+  syncMapOfferButtons();
   updateComposeContext();
 }
+function nextMessageId() {
+  let id;
+  do {
+    id = `msg-${messageCounter++}`;
+  } while (chatHistory.some((m) => m.id === id));
+  return id;
+}
 function updateModelBubbleContent(messageId, newContent, isStreamingUpdate = false) {
-  const messageDiv = document.querySelector(`.kb-msg[data-message-id="${messageId}"][data-role="model"] .kb-msg-body`);
-  if (!messageDiv) return;
+  const messageDiv = elements.chatContainer.querySelector(`.kb-msg[data-message-id="${messageId}"][data-role="model"] .kb-msg-body`);
+  if (!messageDiv) {
+    if (!isStreamingUpdate) renderChatHistory();
+    return;
+  }
   destroyHarnessCharts(messageDiv);
   messageDiv.innerHTML = formatModelBubbleHtml(newContent, isStreamingUpdate);
-  addCodeActionsToBubble(messageDiv);
-  initHarnessCharts(messageDiv);
+  try {
+    addCodeActionsToBubble(messageDiv);
+    initHarnessCharts(messageDiv);
+  } catch (e) {
+    if (window.console) console.error(e);
+  }
   if (isStreamingUpdate) scrollToBottom();
 }
 function addCodeActionsToBubble(container) {
@@ -18670,7 +19049,15 @@ async function openE1cNavigationLink(url) {
   showStatus("\u041E\u0442\u043A\u0440\u044B\u0442\u043E \u0432 \u043E\u043A\u043D\u0435 1\u0421.", "success");
 }
 function formatModelBubbleHtml(content, isStreamingUpdate) {
-  if (content && String(content).trim()) return marked.parse(content);
+  if (content && String(content).trim()) {
+    const text = String(content);
+    try {
+      return marked.parse(text);
+    } catch (e) {
+      if (window.console) console.error(e);
+      return `<p style="white-space: pre-wrap;">${escapeHtml(text)}</p>`;
+    }
+  }
   if (isStreamingUpdate) return "";
   return '<p class="kb-thinking text-muted">\u0414\u0443\u043C\u0430\u044E\u2026</p>';
 }
@@ -18809,52 +19196,180 @@ async function startNewSession() {
   const skipMapOffer = ((_b = (_a = window.HarnessAgent) == null ? void 0 : _a.needsFirstRunSetup) == null ? void 0 : _b.call(_a)) === true;
   if (!skipMapOffer) await offerMapBuildIfNeeded();
 }
-function handleLoadSession(sessionId) {
+// In-page dialog. Native confirm/prompt/alert can end up behind the 1C form in the embedded WebKit.
+var closeSessionDialog = null;
+function showSessionDialog(opts) {
+  if (closeSessionDialog) closeSessionDialog(null);
+  var menus = elements.sessionsList.querySelectorAll(".kb-sess-dropdown");
+  for (var i = 0; i < menus.length; i++) menus[i].hidden = true;
+  var menuButtons = elements.sessionsList.querySelectorAll(".kb-sess-menu-btn");
+  for (var j = 0; j < menuButtons.length; j++) menuButtons[j].setAttribute("aria-expanded", "false");
+  openSessionMenuId = null;
+  return new Promise(function(resolve) {
+    var overlay = document.createElement("div");
+    overlay.className = "kb-session-dialog";
+    overlay.id = "sessionDialog";
+    var panel = document.createElement("div");
+    panel.className = "kb-session-dialog-panel";
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-modal", "true");
+    var text = document.createElement("div");
+    text.className = "kb-session-dialog-text";
+    text.id = "sessionDialogText";
+    text.textContent = opts.message;
+    panel.setAttribute("aria-labelledby", "sessionDialogText");
+    panel.appendChild(text);
+    var input = null;
+    if (opts.input !== undefined) {
+      input = document.createElement("input");
+      input.type = "text";
+      input.className = "form-control form-control-sm kb-session-dialog-input";
+      input.id = "sessionDialogInput";
+      input.value = opts.input;
+      input.setAttribute("aria-labelledby", "sessionDialogText");
+      panel.appendChild(input);
+    }
+    var actions = document.createElement("div");
+    actions.className = "kb-session-dialog-actions";
+    var cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "btn btn-sm btn-outline-secondary";
+    cancel.id = "sessionDialogCancel";
+    cancel.textContent = "\u041E\u0442\u043C\u0435\u043D\u0430";
+    var ok = document.createElement("button");
+    ok.type = "button";
+    ok.className = "btn btn-sm " + (opts.danger ? "btn-danger" : "btn-primary");
+    ok.id = "sessionDialogOk";
+    ok.textContent = opts.okLabel || "OK";
+    actions.appendChild(cancel);
+    actions.appendChild(ok);
+    panel.appendChild(actions);
+    overlay.appendChild(panel);
+    var previousFocus = document.activeElement;
+    var done = false;
+    function finish(value) {
+      if (done) return;
+      done = true;
+      closeSessionDialog = null;
+      document.removeEventListener("keydown", onKey, true);
+      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      if (previousFocus && previousFocus.focus && document.body.contains(previousFocus)) {
+        try { previousFocus.focus(); } catch (e) {}
+      }
+      resolve(value);
+    }
+    function accept() {
+      finish(input ? input.value : true);
+    }
+    function onKey(ev) {
+      var code = ev.keyCode || ev.which || 0;
+      if (ev.key === "Escape" || code === 27) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        finish(null);
+      } else if (ev.key === "Enter" || code === 13) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (document.activeElement === cancel) finish(null);
+        else accept();
+      }
+    }
+    cancel.onclick = function() { finish(null); };
+    ok.onclick = accept;
+    overlay.onclick = function(ev) {
+      if (ev.target === overlay) finish(null);
+    };
+    document.addEventListener("keydown", onKey, true);
+    closeSessionDialog = finish;
+    document.body.appendChild(overlay);
+    if (input) {
+      input.focus();
+      input.select();
+    } else {
+      ok.focus();
+    }
+  });
+}
+async function handleLoadSession(sessionId) {
   if (sessionId === currentSessionId) return;
   const hasDraft = chatHistory.length > 0;
-  if (hasDraft && !confirm("\u0422\u0435\u043A\u0443\u0449\u0438\u0439 \u0447\u0435\u0440\u043D\u043E\u0432\u0438\u043A \u043D\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D. \u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0434\u0440\u0443\u0433\u043E\u0439 \u0447\u0430\u0442?")) return;
+  if (hasDraft) {
+    const fromId = currentSessionId;
+    const accepted = await showSessionDialog({
+      message: "\u0422\u0435\u043A\u0443\u0449\u0438\u0439 \u0447\u0435\u0440\u043D\u043E\u0432\u0438\u043A \u043D\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D. \u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0434\u0440\u0443\u0433\u043E\u0439 \u0447\u0430\u0442?",
+      okLabel: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C"
+    });
+    if (!accepted || currentSessionId !== fromId) return;
+    persistCurrentSession();
+  }
   try {
     const historyJson = localStorage.getItem(`${SESSION_DATA_PREFIX}${sessionId}`);
+    if (currentAbortController) currentAbortController.abort();
     chatHistory = JSON.parse(historyJson) || [];
     messageCounter = chatHistory.length;
     currentSessionId = sessionId;
     renderChatHistory();
     populateSessions();
+    updateComposeContext();
     updateContextMeter();
     showStatus("\u0427\u0430\u0442 \u043E\u0442\u043A\u0440\u044B\u0442.", "info");
   } catch (e) {
     showStatus("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u0447\u0430\u0442.", "danger");
   }
 }
-function handleRenameSession(sessionId) {
-  const sessions = getSessionIndex();
-  const session = sessions.find((s) => s.id === sessionId);
+async function handleRenameSession(sessionId) {
+  const session = getSessionIndex().find((s) => s.id === sessionId);
   if (!session) return;
-  const newName = prompt("\u041D\u0430\u0437\u0432\u0430\u043D\u0438\u0435 \u0447\u0430\u0442\u0430:", session.name);
-  if (!(newName == null ? void 0 : newName.trim())) return;
-  session.name = newName.trim();
-  session.updatedAt = Date.now();
+  const newName = await showSessionDialog({
+    message: "\u041D\u0430\u0437\u0432\u0430\u043D\u0438\u0435 \u0447\u0430\u0442\u0430:",
+    input: session.name,
+    okLabel: "\u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C"
+  });
+  if (!newName || !newName.trim()) return;
+  const sessions = getSessionIndex();
+  const target = sessions.find((s) => s.id === sessionId);
+  if (!target) return;
+  target.name = newName.trim();
+  target.updatedAt = Date.now();
   saveSessionIndex(sessions);
   populateSessions();
+  updateComposeContext();
   showStatus("\u0427\u0430\u0442 \u043F\u0435\u0440\u0435\u0438\u043C\u0435\u043D\u043E\u0432\u0430\u043D.", "success");
 }
 async function handleDeleteSession(sessionId) {
   var _a;
-  const sessions = getSessionIndex();
-  const session = sessions.find((s) => s.id === sessionId);
-  if (!session || !confirm(`\u0423\u0434\u0430\u043B\u0438\u0442\u044C \xAB${session.name}\xBB? \u042D\u0442\u043E \u043D\u0435\u043B\u044C\u0437\u044F \u043E\u0442\u043C\u0435\u043D\u0438\u0442\u044C.`)) return;
+  const session = getSessionIndex().find((s) => s.id === sessionId);
+  if (!session) return;
+  const accepted = await showSessionDialog({
+    message: `\u0423\u0434\u0430\u043B\u0438\u0442\u044C \u00AB${session.name}\u00BB? \u042D\u0442\u043E \u043D\u0435\u043B\u044C\u0437\u044F \u043E\u0442\u043C\u0435\u043D\u0438\u0442\u044C.`,
+    okLabel: "\u0423\u0434\u0430\u043B\u0438\u0442\u044C",
+    danger: true
+  });
+  if (!accepted) return;
+  const wasCurrent = currentSessionId === sessionId;
+  if (wasCurrent) {
+    if (currentAbortController) currentAbortController.abort();
+    currentSessionId = null;
+    chatHistory = [];
+  }
   localStorage.removeItem(`${SESSION_DATA_PREFIX}${sessionId}`);
-  saveSessionIndex(sessions.filter((s) => s.id !== sessionId));
+  saveSessionIndex(getSessionIndex().filter((s) => s.id !== sessionId));
   if (harnessAgentMode() && ((_a = window.HarnessAgent) == null ? void 0 : _a.invoke1cTool)) {
     try {
       await window.HarnessAgent.invoke1cTool("fs_delete", { path: `sessions/${sessionId}.json` });
     } catch {
     }
   }
-  if (currentSessionId === sessionId) await startNewSession();
+  if (wasCurrent && !currentSessionId) await startNewSession();
   else populateSessions();
-  showStatus(`\xAB${session.name}\xBB \u0443\u0434\u0430\u043B\u0451\u043D.`, "info");
+  showStatus(`\u00AB${session.name}\u00BB \u0443\u0434\u0430\u043B\u0451\u043D.`, "info");
 }
+window.__harnessApplyOnboardingConfig = function(cfg) {
+  if (!window.HarnessAgent || !window.HarnessAgent.applyOnboardingConfig) return;
+  window.HarnessAgent.applyOnboardingConfig(cfg);
+  setComposeDisabledForOnboarding(false);
+  void loadAgentConnectionSettings();
+};
 document.addEventListener("harness-show-onboarding", () => {
   void maybeStartOnboarding();
 });
@@ -18862,7 +19377,7 @@ document.addEventListener("harness-init-applied", () => {
   if (window.__HARNESS_NEEDS_FIRST_RUN !== false) void maybeStartOnboarding();
 });
 if (window.__HARNESS_NEEDS_FIRST_RUN === true) {
-  queueMicrotask(() => {
+  Promise.resolve().then(() => {
     void maybeStartOnboarding();
   });
 }
